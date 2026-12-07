@@ -7,6 +7,14 @@ export const domainSchema = z.object({
   name: z.string().trim().min(1, "Donne un nom au domaine.").max(40, "40 caractères maximum."),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   position: z.number().int().min(0).max(999),
+  // Left out while the hubs migration has not been run.
+  hubId: id.nullable().optional(),
+});
+
+export const hubSchema = z.object({
+  id,
+  name: z.string().trim().min(1, "Donne un nom au centre.").max(40, "40 caractères maximum."),
+  position: z.number().int().min(0).max(999),
 });
 
 export const starSchema = z
@@ -39,4 +47,21 @@ export const credentialsSchema = z.object({
 });
 
 export const idSchema = id;
-export const idListSchema = z.array(id).max(200);
+
+const coordinate = z.number().min(-1_000_000).max(1_000_000);
+
+/** Positions of the centres after one has been dragged ("main" is the main centre). */
+export const hubPlacementSchema = z
+  .array(z.object({ hubId: z.union([z.literal("main"), id]), x: coordinate, y: coordinate }))
+  .max(100);
+/** Order and centre of the domains after a drag in the sidebar. */
+export const arrangementSchema = z
+  .array(
+    z.object({
+      id,
+      position: z.number().int().min(0).max(999),
+      // Left out while the hubs migration has not been run.
+      hubId: id.nullable().optional(),
+    }),
+  )
+  .max(200);

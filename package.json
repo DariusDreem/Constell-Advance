@@ -14,6 +14,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
     "d3-selection": "^3.0.1",
+    "d3-transition": "^3.0.2",
     "d3-zoom": "^3.0.1",
     "motion": "^14.14.0",
     "next": "16.4.6",
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/d3-selection": "^3.0.12",
+    "@types/d3-transition": "^3.0.9",
     "@types/d3-zoom": "^3.0.9",
     "@types/node": "^24.19.2",
     "@types/react": "^19",

@@ -14,6 +14,7 @@ const domains: Domain[] = ["a", "b", "c", "d", "e"].map((id, position) => ({
   name: id.toUpperCase(),
   color: "#ffffff",
   position,
+  hubId: null,
 }));
 
 let clock = 0;

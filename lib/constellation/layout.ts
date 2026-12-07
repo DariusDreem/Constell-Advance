@@ -1,5 +1,7 @@
 import { computeAncestors, impliedPrerequisites } from "./status";
-import type { Domain, Star } from "./types";
+import type { Domain, Point, Star } from "./types";
+
+export type { Point };
 
 /** Geometry constants, in constellation units (1 unit = 1px at zoom 1). */
 export const LAYOUT = {
@@ -57,10 +59,6 @@ export interface LayoutNode {
  */
 export type LinkKind = "trunk" | "branch" | "cross";
 
-export interface Point {
-  x: number;
-  y: number;
-}
 
 export interface LayoutLink {
   id: string;
@@ -80,6 +78,16 @@ export interface ConstellationLayout {
   /** Radius of each depth ring, index 0 = depth 1. */
   ringRadii: number[];
   outerRadius: number;
+  /** Radius of the circle holding everything drawn: sectors, labels, name and threads. */
+  extent: number;
+}
+
+export interface LayoutOptions {
+  /**
+   * Ancestors of every star of the whole sky. With several centres, a link is
+   * redundant when it is implied through stars of another centre too.
+   */
+  ancestors?: Map<string, Set<string>>;
 }
 
 /**
@@ -184,7 +192,11 @@ function smoothPath(points: Point[]): string {
  *   linked to, sweeping outwards then inwards;
  * - neighbours are then swapped whenever that removes crossings.
  */
-export function computeLayout(domains: Domain[], stars: Star[]): ConstellationLayout {
+export function computeLayout(
+  domains: Domain[],
+  stars: Star[],
+  options: LayoutOptions = {},
+): ConstellationLayout {
   const ordered = [...domains].sort(
     (a, b) => a.position - b.position || compareText(a.id, b.id),
   );
@@ -255,13 +267,15 @@ export function computeLayout(domains: Domain[], stars: Star[]): ConstellationLa
 
   // Only direct links are drawn: if a star needs A and B, and B already needs A,
   // the line A → star adds nothing and would only cross the sky.
-  const ancestors = computeAncestors(placed);
+  // Stars of other centres are not placed here, but they still count: a local
+  // prerequisite is implied as well when another centre's prerequisite needs it.
+  const ancestors = options.ancestors ?? computeAncestors(placed);
   const drawnPrerequisites = new Map<string, Star[]>();
   for (const star of placed) {
     const prerequisites = prerequisitesOf(star);
     const implied = impliedPrerequisites(
       ancestors,
-      prerequisites.map((prerequisite) => prerequisite.id),
+      [...new Set(star.prerequisiteIds)].filter((id) => id !== star.id),
     );
     drawnPrerequisites.set(
       star.id,
@@ -621,7 +635,15 @@ export function computeLayout(domains: Domain[], stars: Star[]): ConstellationLa
     }
   }
 
-  return { sectors, nodes, links, ringRadii, outerRadius };
+  // Sector tints reach 60 past the outer radius; star labels hang about 40 below a star.
+  // + room for the constellation's name, written above its outermost sector.
+  let extent = outerRadius + 90;
+  for (const node of nodes) extent = Math.max(extent, node.radius + 50);
+  for (const link of links) {
+    for (const point of link.points) extent = Math.max(extent, Math.hypot(point.x, point.y) + 12);
+  }
+
+  return { sectors, nodes, links, ringRadii, outerRadius, extent: round(extent) };
 }
 
 /** Thread between two stars that swings out to `lane` instead of crossing the centre. */

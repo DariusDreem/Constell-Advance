@@ -4,31 +4,42 @@ import { useState, type FormEvent } from "react";
 import { TrashIcon } from "@/components/icons";
 import { DOMAIN_COLORS } from "@/lib/constellation/palette";
 
+export interface HubOption {
+  id: string;
+  name: string;
+}
+
 interface DomainEditorProps {
   initialName?: string;
   initialColor: string;
-  onSave: (values: { name: string; color: string }) => void;
+  /** Centres the domain can live in; the choice is shown when there is more than one. */
+  hubOptions?: HubOption[];
+  initialHubId?: string;
+  onSave: (values: { name: string; color: string; hubKey: string }) => void;
   onCancel: () => void;
   /** Present when editing an existing domain. */
   onDelete?: () => void;
 }
 
-/** Inline form to create or edit a domain: name, colour, and deletion. */
+/** Inline form to create or edit a domain: name, colour, centre, and deletion. */
 export function DomainEditor({
   initialName = "",
   initialColor,
+  hubOptions = [],
+  initialHubId = "",
   onSave,
   onCancel,
   onDelete,
 }: DomainEditorProps) {
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
+  const [hubKey, setHubKey] = useState(initialHubId);
   const [confirming, setConfirming] = useState(false);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (trimmed) onSave({ name: trimmed, color });
+    if (trimmed) onSave({ name: trimmed, color, hubKey });
   };
 
   return (
@@ -48,6 +59,22 @@ export function DomainEditor({
         aria-label="Nom du domaine"
         onChange={(event) => setName(event.target.value)}
       />
+      {hubOptions.length > 1 && (
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] text-white/50">Centre</span>
+          <select
+            className="field py-1.5"
+            value={hubKey}
+            onChange={(event) => setHubKey(event.target.value)}
+          >
+            {hubOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Couleur du domaine">
         {DOMAIN_COLORS.map((swatch) => (
           <button

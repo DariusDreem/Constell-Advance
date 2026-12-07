@@ -9,6 +9,31 @@ export interface Domain {
   color: string;
   /** Angular order around the centre, ascending. */
   position: number;
+  /** Centre the domain belongs to; null for the main centre. */
+  hubId: string | null;
+}
+
+/** A centre: a constellation of its own, with some of the domains around it. */
+export interface Hub {
+  id: string;
+  name: string;
+  /** Order of the constellations in the sky, ascending. */
+  position: number;
+  /** Centre of the constellation when placed by hand; null (or absent) when arranged automatically. */
+  x?: number | null;
+  y?: number | null;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Where a centre sits in the sky once placed by hand ("main" for the main centre). */
+export interface HubPlacement {
+  hubId: string;
+  x: number;
+  y: number;
 }
 
 export interface Star {
