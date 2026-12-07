@@ -1,6 +1,7 @@
 "use client";
 
 import { select } from "d3-selection";
+import "d3-transition"; // adds .transition() to selections, for the animated zoom
 import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from "d3-zoom";
 import { motion } from "motion/react";
 import {
@@ -15,11 +16,27 @@ import {
   type ReactNode,
 } from "react";
 import { MinusIcon, PlusIcon, TargetIcon } from "@/components/icons";
-import { computeLayout, domainAtPoint, LAYOUT, polar, wedgePath } from "@/lib/constellation/layout";
-import type { Domain, Star, StarStatus } from "@/lib/constellation/types";
+import { LAYOUT, polar, wedgePath } from "@/lib/constellation/layout";
+import {
+  arrangeSky,
+  domainAtSkyPoint,
+  fixedPositions,
+  layoutHubs,
+  type Sky,
+  type SkyHub,
+} from "@/lib/constellation/sky";
+import type { Domain, Hub, HubPlacement, Point, Star, StarStatus } from "@/lib/constellation/types";
 import { StarNode } from "./StarNode";
 
+/** Ask the sky to zoom on a centre (or on everything when hubId is null). */
+export interface ZoomRequest {
+  hubId: string | null;
+  /** Changes on every request, so asking twice for the same centre works. */
+  token: number;
+}
+
 interface ConstellationProps {
+  hubs: Hub[];
   domains: Domain[];
   stars: Star[];
   statuses: Map<string, StarStatus>;
@@ -31,21 +48,57 @@ interface ConstellationProps {
   popover?: ReactNode;
   /** Double-click inside a domain's sector: create a milestone in that domain. */
   onCreateInDomain?: (domainId: string) => void;
+  zoomRequest?: ZoomRequest | null;
+  /** Click on a centre's core: zoom on that constellation. */
+  onZoomHub?: (hubId: string) => void;
+  /** Hand-made position of the main centre, or null. */
+  mainPosition?: Point | null;
+  /** True when centres can be dragged around the sky (positions migration run). */
+  canMoveHubs?: boolean;
+  /** A centre was dropped: where every visible centre now sits. */
+  onPlaceHubs?: (placements: HubPlacement[]) => void;
 }
+
+/** A centre being dragged: the positions at the start and the live preview. */
+interface HubDrag {
+  hubId: string;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  origin: Map<string, Point>;
+  preview: Map<string, Point>;
+  moved: boolean;
+}
+
+/** Below this many screen pixels, a press on a centre is a click (zoom), not a drag. */
+const DRAG_THRESHOLD = 4;
 
 /** Zoom level from which every star shows its name, not only the major ones. */
 const LABEL_ZOOM = 1.15;
 const FIT_MARGIN = 44;
+const ZOOM_DURATION = 750;
 const POPOVER_WIDTH = 320;
 /** Minimum distance between the popover and the edges of the sky. */
 const POPOVER_EDGE = 12;
 
+type Bounds = Sky["bounds"];
+
+const boundsOfHub = (hub: SkyHub): Bounds => ({
+  minX: hub.x - hub.radius,
+  minY: hub.y - hub.radius,
+  maxX: hub.x + hub.radius,
+  maxY: hub.y + hub.radius,
+});
+
 /**
- * The sky: the user at the centre, one tinted sector per domain, stars placed
- * by `computeLayout`. Wheel to zoom, drag to move, hover a sector to focus it,
- * double-click inside one to add a milestone there.
+ * The sky: one constellation per centre, each with a tinted sector per domain
+ * and its stars placed by `computeLayout`, arranged by `arrangeSky`. Wheel to
+ * zoom, drag to move, hover a sector to focus it, double-click inside one to
+ * add a milestone there, click a centre to zoom on its constellation, drag a
+ * centre to move its constellation.
  */
 export function Constellation({
+  hubs,
   domains,
   stars,
   statuses,
@@ -55,41 +108,82 @@ export function Constellation({
   onFocusDomain,
   popover,
   onCreateInDomain,
+  zoomRequest,
+  onZoomHub,
+  mainPosition = null,
+  canMoveHubs = false,
+  onPlaceHubs,
 }: ConstellationProps) {
-  const layout = useMemo(() => computeLayout(domains, stars), [domains, stars]);
+  // The shape of each constellation only changes with the data; their places
+  // also change while a centre is dragged, so they are computed separately.
+  const hubLayouts = useMemo(() => layoutHubs(hubs, domains, stars), [hubs, domains, stars]);
+  const fixed = useMemo(() => fixedPositions(hubs, mainPosition), [hubs, mainPosition]);
+  const [hubDrag, setHubDrag] = useState<HubDrag | null>(null);
+  const justDragged = useRef(false);
+  const sky = useMemo(
+    () => arrangeSky(hubLayouts, hubDrag?.preview ?? fixed),
+    [hubLayouts, fixed, hubDrag],
+  );
   const starOf = useMemo(() => new Map(stars.map((star) => [star.id, star])), [stars]);
   const domainOf = useMemo(() => new Map(domains.map((domain) => [domain.id, domain])), [domains]);
+  // Sector tints are drawn relative to their own centre, out to its outer ring.
+  const wedgeRadiusOf = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const hub of sky.hubs) {
+      for (const id of hub.domainIds) map.set(id, hub.layout.outerRadius + 60);
+    }
+    return map;
+  }, [sky]);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const sizeRef = useRef({ width: 0, height: 0 });
-  const outerRef = useRef(layout.outerRadius);
+  const skyRef = useRef(sky);
   const [view, setView] = useState({ x: 0, y: 0, k: 1, ready: false });
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
-    outerRef.current = layout.outerRadius;
-  }, [layout.outerRadius]);
+    skyRef.current = sky;
+  }, [sky]);
 
-  /** Centres the whole constellation in the available space. */
-  const fit = useCallback(() => {
+  /** Frames the given part of the sky in the available space. */
+  const fitTo = useCallback((bounds: Bounds, animate: boolean) => {
     const svg = svgRef.current;
     const behaviour = zoomRef.current;
     const { width, height } = sizeRef.current;
     if (!svg || !behaviour || !width || !height) return;
-    const scale = Math.min(1.4, Math.min(width, height) / (2 * (outerRef.current + FIT_MARGIN)));
-    select(svg).call(
-      behaviour.transform,
-      zoomIdentity.translate(width / 2, height / 2).scale(scale),
-    );
+    const boxWidth = bounds.maxX - bounds.minX + 2 * FIT_MARGIN;
+    const boxHeight = bounds.maxY - bounds.minY + 2 * FIT_MARGIN;
+    const scale = Math.min(1.4, width / boxWidth, height / boxHeight);
+    const centreX = (bounds.minX + bounds.maxX) / 2;
+    const centreY = (bounds.minY + bounds.maxY) / 2;
+    const target = zoomIdentity
+      .translate(width / 2 - centreX * scale, height / 2 - centreY * scale)
+      .scale(scale);
+    if (animate) {
+      select(svg).transition().duration(ZOOM_DURATION).call(behaviour.transform, target);
+    } else {
+      select(svg).call(behaviour.transform, target);
+    }
   }, []);
+
+  const fitAll = useCallback(
+    (animate: boolean) => fitTo(skyRef.current.bounds, animate),
+    [fitTo],
+  );
 
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
     const selection = select(svg);
     const behaviour = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.15, 4])
+      .scaleExtent([0.08, 4])
+      // A press on a movable centre drags that centre, not the whole sky.
+      .filter((event: Event & { ctrlKey?: boolean; button?: number }) => {
+        const target = event.target as Element | null;
+        if (event.type !== "wheel" && target?.closest?.("[data-hub-handle]")) return false;
+        return (!event.ctrlKey || event.type === "wheel") && !event.button;
+      })
       .on("zoom", (event) => {
         const { x, y, k } = event.transform;
         setView({ x, y, k, ready: true });
@@ -105,7 +199,7 @@ export function Constellation({
       sizeRef.current = { width, height };
       setSize({ width, height });
       if (!previous.width || !previous.height) {
-        fit();
+        fitAll(false);
         return;
       }
       const current = zoomTransform(svg);
@@ -120,15 +214,26 @@ export function Constellation({
 
     return () => {
       observer.disconnect();
+      selection.interrupt();
       selection.on(".zoom", null);
       zoomRef.current = null;
     };
-  }, [fit]);
+  }, [fitAll]);
+
+  // Zoom on a centre (or the whole sky) when the sidebar asks for it.
+  useEffect(() => {
+    if (!zoomRequest) return;
+    const hub = zoomRequest.hubId
+      ? skyRef.current.hubs.find((candidate) => candidate.id === zoomRequest.hubId)
+      : undefined;
+    if (hub) fitTo(boundsOfHub(hub), true);
+    else fitAll(true);
+  }, [zoomRequest, fitTo, fitAll]);
 
   const zoomBy = (factor: number) => {
     const svg = svgRef.current;
     const behaviour = zoomRef.current;
-    if (svg && behaviour) select(svg).call(behaviour.scaleBy, factor);
+    if (svg && behaviour) select(svg).transition().duration(250).call(behaviour.scaleBy, factor);
   };
 
   /** Domain under the cursor, converting screen coordinates into sky coordinates. */
@@ -136,7 +241,7 @@ export function Constellation({
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - bounds.left - view.x) / view.k;
     const y = (event.clientY - bounds.top - view.y) / view.k;
-    return domainAtPoint(layout, x, y);
+    return domainAtSkyPoint(sky, x, y);
   };
 
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -151,20 +256,18 @@ export function Constellation({
   const isLit = (...ids: (string | null | undefined)[]) =>
     focusDomainId === null || ids.includes(focusDomainId);
 
-  const wedgeRadius = layout.outerRadius + 60;
   const showAllLabels = view.k >= LABEL_ZOOM;
   // Rounded so the stars only re-render when the label size really changes.
-  const labelScale = Math.round(Math.min(1.6, Math.max(0.6, 1 / view.k)) * 10) / 10;
+  const labelScale = Math.round(Math.min(2.2, Math.max(0.6, 1 / view.k)) * 10) / 10;
+  const named = sky.hubs.length > 1;
 
   // The popover follows the selected star on screen: to its right when there is
   // room, otherwise to its left, and always inside the visible sky.
-  const selectedNode = selectedId
-    ? layout.nodes.find((node) => node.starId === selectedId)
-    : undefined;
+  const selectedPlace = selectedId ? sky.places.get(selectedId) : undefined;
   let popoverStyle: CSSProperties | null = null;
-  if (popover && selectedNode && view.ready && size.width > 0) {
-    const anchorX = view.x + selectedNode.x * view.k;
-    const anchorY = view.y + selectedNode.y * view.k;
+  if (popover && selectedPlace && view.ready && size.width > 0) {
+    const anchorX = view.x + selectedPlace.x * view.k;
+    const anchorY = view.y + selectedPlace.y * view.k;
     const width = Math.min(POPOVER_WIDTH, size.width - POPOVER_EDGE * 2);
     const gap = 26 * view.k + 14; // clears the star and its selection ring
     const onRight = anchorX + gap;
@@ -186,12 +289,24 @@ export function Constellation({
     };
   }
 
+  /** Opacity of a constellation line, from the status of the star it leads to. */
+  const lineOpacity = (cross: boolean, status: StarStatus) =>
+    cross
+      ? status === "achieved"
+        ? 0.85
+        : 0.5
+      : status === "achieved"
+        ? 0.8
+        : status === "available"
+          ? 0.36
+          : 0.15;
+
   return (
     <div className="absolute inset-0">
       <svg
         ref={svgRef}
         role="group"
-        aria-label="Constellation de tes paliers"
+        aria-label="Constellations de tes paliers"
         className="h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
         onPointerMove={handlePointerMove}
         onPointerLeave={() => onFocusDomain(null)}
@@ -228,7 +343,7 @@ export function Constellation({
               gradientUnits="userSpaceOnUse"
               cx="0"
               cy="0"
-              r={wedgeRadius}
+              r={wedgeRadiusOf.get(domain.id) ?? 1}
             >
               <stop offset="0" stopColor={domain.color} stopOpacity="0" />
               <stop offset="0.14" stopColor={domain.color} stopOpacity="0.07" />
@@ -242,142 +357,262 @@ export function Constellation({
           transform={`translate(${view.x},${view.y}) scale(${view.k})`}
           style={{ opacity: view.ready ? 1 : 0, transition: "opacity 0.9s ease" }}
         >
-          {/* Domain sectors: a subtle tint that tells them apart at a glance. */}
-          {layout.sectors.map((sector) => (
-            <path
-              key={sector.domainId}
-              d={wedgePath(sector.startAngle, sector.endAngle, wedgeRadius)}
-              fill={`url(#sector-${sector.domainId})`}
-              className="fade"
-              style={{
-                opacity: focusDomainId === null ? 0.75 : focusDomainId === sector.domainId ? 1 : 0.5,
-              }}
-            />
-          ))}
+          {/* Backgrounds of every constellation: sector tints, borders, rings. */}
+          {sky.hubs.map((hub) => {
+            const { layout } = hub;
+            const wedgeRadius = layout.outerRadius + 60;
+            return (
+              <g key={`back-${hub.id}`} transform={`translate(${hub.x},${hub.y})`}>
+                {layout.sectors.map((sector) => (
+                  <path
+                    key={sector.domainId}
+                    d={wedgePath(sector.startAngle, sector.endAngle, wedgeRadius)}
+                    fill={`url(#sector-${sector.domainId})`}
+                    className="fade"
+                    style={{
+                      opacity:
+                        focusDomainId === null ? 0.75 : focusDomainId === sector.domainId ? 1 : 0.5,
+                    }}
+                  />
+                ))}
+                {layout.sectors.length > 1 &&
+                  layout.sectors.map((sector) => {
+                    const from = polar(sector.startAngle, LAYOUT.coreRadius + 16);
+                    const to = polar(sector.startAngle, layout.outerRadius - 12);
+                    return (
+                      <line
+                        key={sector.domainId}
+                        x1={from.x}
+                        y1={from.y}
+                        x2={to.x}
+                        y2={to.y}
+                        stroke="#fff"
+                        strokeOpacity="0.06"
+                      />
+                    );
+                  })}
+                {layout.ringRadii.map((radius, index) => (
+                  <circle
+                    key={index}
+                    r={radius}
+                    fill="none"
+                    stroke="#fff"
+                    strokeOpacity="0.05"
+                    strokeDasharray="2 10"
+                  />
+                ))}
+              </g>
+            );
+          })}
 
-          {layout.sectors.length > 1 &&
-            layout.sectors.map((sector) => {
-              const from = polar(sector.startAngle, LAYOUT.coreRadius + 16);
-              const to = polar(sector.startAngle, layout.outerRadius - 12);
-              return (
-                <line
-                  key={sector.domainId}
-                  x1={from.x}
-                  y1={from.y}
-                  x2={to.x}
-                  y2={to.y}
-                  stroke="#fff"
-                  strokeOpacity="0.06"
-                />
-              );
-            })}
-
-          {layout.ringRadii.map((radius, index) => (
-            <circle
-              key={index}
-              r={radius}
-              fill="none"
-              stroke="#fff"
-              strokeOpacity="0.05"
-              strokeDasharray="2 10"
-            />
-          ))}
-
-          {/* Constellation lines. */}
-          {layout.links.map((link) => {
-            const target = starOf.get(link.toId);
-            if (!target) return null;
-            const source = link.fromId ? starOf.get(link.fromId) : null;
-            const status = statuses.get(link.toId) ?? "locked";
-            const lit = isLit(target.domainId, target.secondaryDomainId, source?.domainId);
-            const cross = link.kind === "cross";
-            const colorId = cross && source ? source.domainId : target.domainId;
-            const color = domainOf.get(colorId)?.color ?? "#fff";
-            const opacity = cross
-              ? status === "achieved"
-                ? 0.85
-                : 0.5
-              : status === "achieved"
-                ? 0.8
-                : status === "available"
-                  ? 0.36
-                  : 0.15;
+          {/* Threads between centres, behind the constellations' own lines. */}
+          {sky.threads.map((thread) => {
+            const target = starOf.get(thread.toId);
+            const source = starOf.get(thread.fromId);
+            if (!target || !source) return null;
+            const status = statuses.get(thread.toId) ?? "locked";
+            const opacity = lineOpacity(true, status);
+            const lit = isLit(target.domainId, target.secondaryDomainId, source.domainId);
             return (
               <path
-                key={link.id}
-                d={link.path}
+                key={thread.id}
+                d={thread.path}
                 fill="none"
-                stroke={cross || status === "achieved" ? color : "#fff"}
+                stroke={domainOf.get(source.domainId)?.color ?? "#fff"}
                 strokeWidth={status === "achieved" ? 1.6 : 1.1}
                 strokeLinecap="round"
-                strokeDasharray={!cross && status === "locked" ? "2 7" : undefined}
-                className={cross ? "thread fade" : "fade"}
+                className="thread fade"
                 style={{ opacity: lit ? opacity : opacity * 0.55 }}
               />
             );
           })}
 
-          {/* The centre: you. */}
-          <g>
-            <circle r={LAYOUT.coreRadius * 2.3} fill="url(#core-halo)" opacity="0.55" />
-            <circle
-              r={LAYOUT.coreRadius}
-              fill="none"
-              stroke="#fff"
-              strokeOpacity="0.14"
-              strokeDasharray="1 6"
-              className="spin-slow"
-            />
-            <circle r={LAYOUT.coreRadius * 0.34} fill="#fff" filter="url(#star-glow)" />
-          </g>
-
-          {layout.sectors.map((sector) => {
-            const domain = domainOf.get(sector.domainId);
-            if (!domain) return null;
-            const at = polar(sector.midAngle, layout.outerRadius - 30);
+          {/* Lines, centres, domain names and stars of every constellation. */}
+          {sky.hubs.map((hub) => {
+            const { layout } = hub;
             return (
-              <text
-                key={sector.domainId}
-                x={at.x}
-                y={at.y}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize={13 * labelScale}
-                fontWeight="600"
-                letterSpacing="0.2em"
-                fill={domain.color}
-                pointerEvents="none"
-                className="fade font-display uppercase"
-                style={{
-                  opacity: focusDomainId === null ? 0.7 : focusDomainId === domain.id ? 1 : 0.45,
-                }}
-              >
-                {domain.name}
-              </text>
-            );
-          })}
+              <g key={`front-${hub.id}`} transform={`translate(${hub.x},${hub.y})`}>
+                {layout.links.map((link) => {
+                  const target = starOf.get(link.toId);
+                  if (!target) return null;
+                  const source = link.fromId ? starOf.get(link.fromId) : null;
+                  const status = statuses.get(link.toId) ?? "locked";
+                  const lit = isLit(target.domainId, target.secondaryDomainId, source?.domainId);
+                  const cross = link.kind === "cross";
+                  const colorId = cross && source ? source.domainId : target.domainId;
+                  const color = domainOf.get(colorId)?.color ?? "#fff";
+                  const opacity = lineOpacity(cross, status);
+                  return (
+                    <path
+                      key={link.id}
+                      d={link.path}
+                      fill="none"
+                      stroke={cross || status === "achieved" ? color : "#fff"}
+                      strokeWidth={status === "achieved" ? 1.6 : 1.1}
+                      strokeLinecap="round"
+                      strokeDasharray={!cross && status === "locked" ? "2 7" : undefined}
+                      className={cross ? "thread fade" : "fade"}
+                      style={{ opacity: lit ? opacity : opacity * 0.55 }}
+                    />
+                  );
+                })}
 
-          {layout.nodes.map((node) => {
-            const star = starOf.get(node.starId);
-            if (!star) return null;
-            return (
-              <StarNode
-                key={node.starId}
-                node={node}
-                star={star}
-                status={statuses.get(node.starId) ?? "locked"}
-                color={domainOf.get(node.domainId)?.color ?? "#fff"}
-                secondaryColor={
-                  node.secondaryDomainId
-                    ? (domainOf.get(node.secondaryDomainId)?.color ?? null)
-                    : null
-                }
-                selected={selectedId === node.starId}
-                dimmed={!isLit(node.domainId, node.secondaryDomainId)}
-                showLabel={star.tier === "major" || showAllLabels}
-                labelScale={labelScale}
-                onSelect={onSelect}
-              />
+                {/* The centre. With several constellations, it carries its name, zooms on
+                    click and, once positions can be saved, can be dragged elsewhere. */}
+                <g
+                  data-hub-handle={named && canMoveHubs ? "" : undefined}
+                  className={
+                    named
+                      ? canMoveHubs
+                        ? hubDrag?.hubId === hub.id && hubDrag.moved
+                          ? "cursor-grabbing outline-none"
+                          : "cursor-grab outline-none"
+                        : "cursor-pointer outline-none"
+                      : undefined
+                  }
+                  role={named ? "button" : undefined}
+                  tabIndex={named ? 0 : undefined}
+                  aria-label={
+                    named
+                      ? canMoveHubs
+                        ? `Centre ${hub.name} : clic pour zoomer, glisser pour déplacer`
+                        : `Centre ${hub.name} : zoomer dessus`
+                      : undefined
+                  }
+                  onPointerDown={(event) => {
+                    if (!named || !canMoveHubs || event.button !== 0) return;
+                    event.stopPropagation();
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    // Every visible centre is frozen where it is, so that only this one moves.
+                    const origin = new Map(sky.hubs.map((other) => [other.id, { x: other.x, y: other.y }]));
+                    setHubDrag({
+                      hubId: hub.id,
+                      pointerId: event.pointerId,
+                      startX: event.clientX,
+                      startY: event.clientY,
+                      origin,
+                      preview: origin,
+                      moved: false,
+                    });
+                  }}
+                  onPointerMove={(event) => {
+                    if (!hubDrag || hubDrag.pointerId !== event.pointerId) return;
+                    const screenDx = event.clientX - hubDrag.startX;
+                    const screenDy = event.clientY - hubDrag.startY;
+                    if (!hubDrag.moved && Math.hypot(screenDx, screenDy) < DRAG_THRESHOLD) return;
+                    const start = hubDrag.origin.get(hubDrag.hubId) as Point;
+                    const preview = new Map(hubDrag.origin);
+                    preview.set(hubDrag.hubId, {
+                      x: start.x + screenDx / view.k,
+                      y: start.y + screenDy / view.k,
+                    });
+                    setHubDrag({ ...hubDrag, moved: true, preview });
+                  }}
+                  onPointerUp={(event) => {
+                    if (!hubDrag || hubDrag.pointerId !== event.pointerId) return;
+                    if (hubDrag.moved) {
+                      // Save where every centre ended up (pushed-aside neighbours included).
+                      justDragged.current = true;
+                      onPlaceHubs?.(sky.hubs.map((other) => ({ hubId: other.id, x: other.x, y: other.y })));
+                    }
+                    setHubDrag(null);
+                  }}
+                  onPointerCancel={() => setHubDrag(null)}
+                  onClick={(event) => {
+                    if (!named) return;
+                    event.stopPropagation();
+                    if (justDragged.current) {
+                      justDragged.current = false;
+                      return;
+                    }
+                    onZoomHub?.(hub.id);
+                  }}
+                  onDoubleClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => {
+                    if (named && (event.key === "Enter" || event.key === " ")) {
+                      event.preventDefault();
+                      onZoomHub?.(hub.id);
+                    }
+                  }}
+                >
+                  <circle r={LAYOUT.coreRadius * 2.3} fill="url(#core-halo)" opacity="0.55" />
+                  <circle
+                    r={LAYOUT.coreRadius}
+                    fill="none"
+                    stroke="#fff"
+                    strokeOpacity="0.14"
+                    strokeDasharray="1 6"
+                    className="spin-slow"
+                  />
+                  <circle r={LAYOUT.coreRadius * 0.34} fill="#fff" filter="url(#star-glow)" />
+                  {/* Name of the constellation, like a title above it (clear of every star). */}
+                  {named && (
+                    <text
+                      y={-(layout.outerRadius + 60 + 8 * labelScale)}
+                      textAnchor="middle"
+                      fontSize={17 * labelScale}
+                      fontWeight="600"
+                      letterSpacing="0.28em"
+                      fill="#fff"
+                      fillOpacity="0.9"
+                      className="font-display uppercase"
+                      style={{ filter: "drop-shadow(0 0 6px rgba(196,165,255,0.55))" }}
+                    >
+                      {hub.name}
+                    </text>
+                  )}
+                </g>
+
+                {layout.sectors.map((sector) => {
+                  const domain = domainOf.get(sector.domainId);
+                  if (!domain) return null;
+                  const at = polar(sector.midAngle, layout.outerRadius - 30);
+                  return (
+                    <text
+                      key={sector.domainId}
+                      x={at.x}
+                      y={at.y}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={13 * labelScale}
+                      fontWeight="600"
+                      letterSpacing="0.2em"
+                      fill={domain.color}
+                      pointerEvents="none"
+                      className="fade font-display uppercase"
+                      style={{
+                        opacity: focusDomainId === null ? 0.7 : focusDomainId === domain.id ? 1 : 0.45,
+                      }}
+                    >
+                      {domain.name}
+                    </text>
+                  );
+                })}
+
+                {layout.nodes.map((node) => {
+                  const star = starOf.get(node.starId);
+                  if (!star) return null;
+                  return (
+                    <StarNode
+                      key={node.starId}
+                      node={node}
+                      star={star}
+                      status={statuses.get(node.starId) ?? "locked"}
+                      color={domainOf.get(node.domainId)?.color ?? "#fff"}
+                      secondaryColor={
+                        node.secondaryDomainId
+                          ? (domainOf.get(node.secondaryDomainId)?.color ?? null)
+                          : null
+                      }
+                      selected={selectedId === node.starId}
+                      dimmed={!isLit(node.domainId, node.secondaryDomainId)}
+                      showLabel={star.tier === "major" || showAllLabels}
+                      labelScale={labelScale}
+                      onSelect={onSelect}
+                    />
+                  );
+                })}
+              </g>
             );
           })}
         </g>
@@ -403,7 +638,7 @@ export function Constellation({
         <ControlButton label="Dézoomer" onClick={() => zoomBy(1 / 1.35)}>
           <MinusIcon />
         </ControlButton>
-        <ControlButton label="Recentrer" onClick={fit}>
+        <ControlButton label="Recentrer sur tout le ciel" onClick={() => fitAll(true)}>
           <TargetIcon />
         </ControlButton>
       </div>

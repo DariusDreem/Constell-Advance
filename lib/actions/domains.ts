@@ -1,6 +1,6 @@
 "use server";
 
-import { domainSchema, idListSchema, idSchema } from "@/lib/validation";
+import { arrangementSchema, domainSchema, idSchema } from "@/lib/validation";
 import { requireUser, SAVE_FAILED } from "./session";
 import type { ActionResult } from "./types";
 
@@ -13,10 +13,16 @@ export async function saveDomain(input: unknown): Promise<ActionResult> {
   const session = await requireUser();
   if (!session.ok) return session;
 
-  const { id, name, color, position } = parsed.data;
-  const { error } = await session.supabase
-    .from("domains")
-    .upsert({ id, user_id: session.user.id, name, color, position });
+  const { id, name, color, position, hubId } = parsed.data;
+  const { error } = await session.supabase.from("domains").upsert({
+    id,
+    user_id: session.user.id,
+    name,
+    color,
+    position,
+    // The column only exists once the hubs migration has run.
+    ...(hubId === undefined ? {} : { hub_id: hubId }),
+  });
   return error ? fail(SAVE_FAILED) : { ok: true };
 }
 
@@ -31,16 +37,23 @@ export async function deleteDomain(input: unknown): Promise<ActionResult> {
   return error ? fail(SAVE_FAILED) : { ok: true };
 }
 
-/** Stores the order of the domains around the centre. */
-export async function reorderDomains(input: unknown): Promise<ActionResult> {
-  const parsed = idListSchema.safeParse(input);
+/**
+ * Stores where the domains sit after a drag in the sidebar: their order and,
+ * when they were dragged to another centre, their new centre.
+ */
+export async function arrangeDomains(input: unknown): Promise<ActionResult> {
+  const parsed = arrangementSchema.safeParse(input);
   if (!parsed.success) return fail("Cet ordre n'est pas valide.");
   const session = await requireUser();
   if (!session.ok) return session;
 
   const results = await Promise.all(
-    parsed.data.map((id, position) =>
-      session.supabase.from("domains").update({ position }).eq("id", id),
+    parsed.data.map(({ id, position, hubId }) =>
+      session.supabase
+        .from("domains")
+        // The centre column only exists once the hubs migration has run.
+        .update({ position, ...(hubId === undefined ? {} : { hub_id: hubId }) })
+        .eq("id", id),
     ),
   );
   return results.some((result) => result.error) ? fail(SAVE_FAILED) : { ok: true };

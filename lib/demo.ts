@@ -1,4 +1,4 @@
-import type { Domain, Star } from "./constellation/types";
+import type { Domain, Hub, Star } from "./constellation/types";
 
 /** Sample sky shown to visitors who are not signed in. Nothing here is saved. */
 
@@ -11,12 +11,17 @@ const MONEY = domainId(3);
 const SPORT = domainId(4);
 const LIFE = domainId(5);
 
+/** A second centre, to show how domains can be grouped into several constellations. */
+const PRO_HUB = "00000000-0000-4000-8000-0000000000b1";
+
+export const DEMO_HUBS: Hub[] = [{ id: PRO_HUB, name: "Vie pro", position: 0 }];
+
 export const DEMO_DOMAINS: Domain[] = [
-  { id: CREATIVE, name: "Créatif", color: "#c4a5ff", position: 0 },
-  { id: WORK, name: "Professionnel", color: "#7dd3fc", position: 1 },
-  { id: MONEY, name: "Financier", color: "#fcd34d", position: 2 },
-  { id: SPORT, name: "Sportif", color: "#fb7185", position: 3 },
-  { id: LIFE, name: "Personnel", color: "#6ee7b7", position: 4 },
+  { id: CREATIVE, name: "Créatif", color: "#c4a5ff", position: 0, hubId: null },
+  { id: WORK, name: "Professionnel", color: "#7dd3fc", position: 1, hubId: PRO_HUB },
+  { id: MONEY, name: "Financier", color: "#fcd34d", position: 2, hubId: PRO_HUB },
+  { id: SPORT, name: "Sportif", color: "#fb7185", position: 3, hubId: null },
+  { id: LIFE, name: "Personnel", color: "#6ee7b7", position: 4, hubId: null },
 ];
 
 interface Seed {

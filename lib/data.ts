@@ -1,16 +1,31 @@
 import "server-only";
 import { connection } from "next/server";
-import type { AccountUser, Domain, Star, Tier } from "@/lib/constellation/types";
-import { DEMO_DOMAINS, DEMO_STARS } from "@/lib/demo";
+import type { AccountUser, Domain, Hub, Point, Star, Tier } from "@/lib/constellation/types";
+import { DEMO_DOMAINS, DEMO_HUBS, DEMO_STARS } from "@/lib/demo";
 import { createClient, getSessionUser } from "@/lib/supabase/server";
 
 export interface ConstellationData {
   /** demo: sample sky kept in memory. live: the signed-in user's sky, saved in Supabase. */
   mode: "demo" | "live";
   user: AccountUser | null;
+  hubs: Hub[];
+  /** False until the hubs migration (0002) has been run: centres cannot be created yet. */
+  hubsEnabled: boolean;
+  /** False until the positions migration (0003) has been run: centres cannot be moved yet. */
+  positionsEnabled: boolean;
+  /** Hand-made position of the main centre, or null while it is arranged automatically. */
+  mainPosition: Point | null;
   domains: Domain[];
   stars: Star[];
   loadError: string | null;
+}
+
+interface HubRow {
+  id: string;
+  name: string;
+  position: number;
+  x?: number | null;
+  y?: number | null;
 }
 
 interface DomainRow {
@@ -18,6 +33,7 @@ interface DomainRow {
   name: string;
   color: string;
   position: number;
+  hub_id?: string | null;
 }
 
 interface StarRow {
@@ -42,6 +58,10 @@ interface LinkRow {
 const demo = (): ConstellationData => ({
   mode: "demo",
   user: null,
+  hubs: DEMO_HUBS,
+  hubsEnabled: true,
+  positionsEnabled: true,
+  mainPosition: null,
   domains: DEMO_DOMAINS,
   stars: DEMO_STARS,
   loadError: null,
@@ -59,8 +79,9 @@ export async function loadConstellation(): Promise<ConstellationData> {
   const user = await getSessionUser(supabase);
   if (!user) return demo();
 
-  const [domains, stars, links] = await Promise.all([
-    supabase.from("domains").select("id, name, color, position").order("position"),
+  const [placedHubs, settings, stars, links] = await Promise.all([
+    supabase.from("hubs").select("id, name, position, x, y").order("position"),
+    supabase.from("sky_settings").select("main_x, main_y").maybeSingle(),
     supabase
       .from("stars")
       .select(
@@ -69,11 +90,32 @@ export async function loadConstellation(): Promise<ConstellationData> {
       .order("created_at"),
     supabase.from("star_prerequisites").select("star_id, prerequisite_id"),
   ]);
+  // Each migration adds a feature; without it, the sky works without that feature.
+  const positionsEnabled = !placedHubs.error && !settings.error;
+  const hubs = placedHubs.error
+    ? await supabase.from("hubs").select("id, name, position").order("position")
+    : placedHubs;
+  const hubsEnabled = !hubs.error;
+  const mainRow = positionsEnabled
+    ? (settings.data as { main_x: number | null; main_y: number | null } | null)
+    : null;
+  const mainPosition =
+    mainRow && mainRow.main_x !== null && mainRow.main_y !== null
+      ? { x: mainRow.main_x, y: mainRow.main_y }
+      : null;
+  const domains = await supabase
+    .from("domains")
+    .select(hubsEnabled ? "id, name, color, position, hub_id" : "id, name, color, position")
+    .order("position");
 
   if (domains.error || stars.error || links.error) {
     return {
       mode: "live",
       user,
+      hubs: [],
+      hubsEnabled,
+      positionsEnabled,
+      mainPosition: null,
       domains: [],
       stars: [],
       loadError:
@@ -91,7 +133,25 @@ export async function loadConstellation(): Promise<ConstellationData> {
   return {
     mode: "live",
     user,
-    domains: (domains.data as DomainRow[]).map((row) => ({ ...row })),
+    hubs: hubsEnabled
+      ? (hubs.data as HubRow[]).map((row) => ({
+          id: row.id,
+          name: row.name,
+          position: row.position,
+          x: row.x ?? null,
+          y: row.y ?? null,
+        }))
+      : [],
+    hubsEnabled,
+    positionsEnabled,
+    mainPosition,
+    domains: (domains.data as unknown as DomainRow[]).map((row) => ({
+      id: row.id,
+      name: row.name,
+      color: row.color,
+      position: row.position,
+      hubId: row.hub_id ?? null,
+    })),
     stars: (stars.data as StarRow[]).map((row) => ({
       id: row.id,
       domainId: row.domain_id,

@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { Constellation } from "@/components/constellation/Constellation";
+import { Constellation, type ZoomRequest } from "@/components/constellation/Constellation";
 import { StarForm, type StarFormRequest } from "@/components/constellation/StarForm";
 import { StarPanel } from "@/components/constellation/StarPanel";
 import { CloseIcon, PlusIcon } from "@/components/icons";
 import { Sidebar } from "@/components/sidebar/Sidebar";
-import { deleteDomain, reorderDomains, saveDomain } from "@/lib/actions/domains";
+import { arrangeDomains, deleteDomain, saveDomain } from "@/lib/actions/domains";
+import { deleteHub, placeHubs, resetHubPlacement, saveHub } from "@/lib/actions/hubs";
 import { deleteStar, saveStar } from "@/lib/actions/stars";
 import type { ActionResult } from "@/lib/actions/types";
+import type { DomainPlacement } from "@/lib/constellation/arrange";
 import { applyProgress, computeStatuses } from "@/lib/constellation/status";
-import type { Domain, Star } from "@/lib/constellation/types";
+import { MAIN_HUB_ID } from "@/lib/constellation/sky";
+import type { Domain, Hub, HubPlacement, Star } from "@/lib/constellation/types";
 import type { ConstellationData } from "@/lib/data";
 
 /**
@@ -21,18 +24,53 @@ import type { ConstellationData } from "@/lib/data";
  * saved through Server Actions, and undone on screen if saving fails.
  * In demo mode nothing leaves the browser.
  */
-export function Workspace({ mode, user, domains: initialDomains, stars: initialStars, loadError }: ConstellationData) {
+export function Workspace({
+  mode,
+  user,
+  hubs: initialHubs,
+  hubsEnabled,
+  positionsEnabled,
+  mainPosition: initialMainPosition,
+  domains: initialDomains,
+  stars: initialStars,
+  loadError,
+}: ConstellationData) {
   const live = mode === "live";
   const router = useRouter();
+  const [hubs, setHubs] = useState(initialHubs);
+  const [mainPosition, setMainPosition] = useState(initialMainPosition);
   const [domains, setDomains] = useState(initialDomains);
   const [stars, setStars] = useState(initialStars);
   // When the server sends fresh data (after a refresh), it replaces the local copy.
-  const [source, setSource] = useState({ domains: initialDomains, stars: initialStars });
-  if (source.domains !== initialDomains || source.stars !== initialStars) {
-    setSource({ domains: initialDomains, stars: initialStars });
+  const [source, setSource] = useState({
+    hubs: initialHubs,
+    mainPosition: initialMainPosition,
+    domains: initialDomains,
+    stars: initialStars,
+  });
+  if (
+    source.hubs !== initialHubs ||
+    source.mainPosition !== initialMainPosition ||
+    source.domains !== initialDomains ||
+    source.stars !== initialStars
+  ) {
+    setSource({
+      hubs: initialHubs,
+      mainPosition: initialMainPosition,
+      domains: initialDomains,
+      stars: initialStars,
+    });
+    setHubs(initialHubs);
+    setMainPosition(initialMainPosition);
     setDomains(initialDomains);
     setStars(initialStars);
   }
+  const placedByHand = mainPosition !== null || hubs.some((hub) => typeof hub.x === "number");
+  const [zoomRequest, setZoomRequest] = useState<ZoomRequest | null>(null);
+  const zoomOnHub = useCallback(
+    (hubId: string) => setZoomRequest((previous) => ({ hubId, token: (previous?.token ?? 0) + 1 })),
+    [],
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusDomainId, setFocusDomainId] = useState<string | null>(null);
   const [form, setForm] = useState<StarFormRequest | null>(null);
@@ -118,9 +156,75 @@ export function Workspace({ mode, user, domains: initialDomains, stars: initialS
         ? domains.map((other) => (other.id === domain.id ? domain : other))
         : [...domains, domain],
     );
+    // Without the hubs migration the database has no centre column: leave it out.
+    const payload = hubsEnabled ? domain : { ...domain, hubId: undefined };
     void persist(
-      () => saveDomain(domain),
+      () => saveDomain(payload),
       () => setDomains(before),
+    );
+  };
+
+  const commitHub = (hub: Hub) => {
+    const before = hubs;
+    setHubs(
+      hubs.some((other) => other.id === hub.id)
+        ? hubs.map((other) => (other.id === hub.id ? hub : other))
+        : [...hubs, hub],
+    );
+    void persist(
+      () => saveHub(hub),
+      () => setHubs(before),
+    );
+  };
+
+  /** A centre was dragged: every visible centre keeps the place it now has. */
+  const placeCentres = (placements: HubPlacement[]) => {
+    const before = { hubs, mainPosition };
+    const placementOf = new Map(placements.map((placement) => [placement.hubId, placement]));
+    setHubs(
+      hubs.map((hub) => {
+        const placement = placementOf.get(hub.id);
+        return placement ? { ...hub, x: placement.x, y: placement.y } : hub;
+      }),
+    );
+    const main = placementOf.get(MAIN_HUB_ID);
+    if (main) setMainPosition({ x: main.x, y: main.y });
+    void persist(
+      () => placeHubs(placements),
+      () => {
+        setHubs(before.hubs);
+        setMainPosition(before.mainPosition);
+      },
+    );
+  };
+
+  /** Back to the automatic arrangement: every hand-made position is forgotten. */
+  const resetPlacement = () => {
+    const before = { hubs, mainPosition };
+    setHubs(hubs.map((hub) => ({ ...hub, x: null, y: null })));
+    setMainPosition(null);
+    setZoomRequest((previous) => ({ hubId: null, token: (previous?.token ?? 0) + 1 }));
+    void persist(
+      () => resetHubPlacement(),
+      () => {
+        setHubs(before.hubs);
+        setMainPosition(before.mainPosition);
+      },
+    );
+  };
+
+  /** Deletes a centre: its domains go back around the main centre, nothing else is lost. */
+  const removeHub = (id: string) => {
+    const beforeHubs = hubs;
+    const beforeDomains = domains;
+    setHubs(hubs.filter((hub) => hub.id !== id));
+    setDomains(domains.map((domain) => (domain.hubId === id ? { ...domain, hubId: null } : domain)));
+    void persist(
+      () => deleteHub(id),
+      () => {
+        setHubs(beforeHubs);
+        setDomains(beforeDomains);
+      },
     );
   };
 
@@ -149,26 +253,38 @@ export function Workspace({ mode, user, domains: initialDomains, stars: initialS
     );
   };
 
-  const reorder = (ids: string[]) => {
-    const byId = new Map(domains.map((domain) => [domain.id, domain]));
+  /**
+   * While a domain is dragged in the sidebar: its new order and, when it crosses
+   * into another centre, its new centre. The sky follows live.
+   */
+  const arrange = (placements: DomainPlacement[]) => {
+    const placementOf = new Map(placements.map((placement) => [placement.id, placement]));
     setDomains(
-      ids.flatMap((id, position) => {
-        const domain = byId.get(id);
-        return domain ? [{ ...domain, position }] : [];
+      domains.map((domain) => {
+        const placement = placementOf.get(domain.id);
+        return placement
+          ? { ...domain, hubId: placement.hubId, position: placement.position }
+          : domain;
       }),
     );
   };
 
-  const commitOrder = (ids: string[]) => {
+  const commitArrangement = (placements: DomainPlacement[]) => {
+    // Without the hubs migration the database has no centre column: leave it out.
+    const payload = hubsEnabled
+      ? placements
+      : placements.map(({ id, position }) => ({ id, position }));
     void persist(
-      () => reorderDomains(ids),
-      () => setError("L'ordre des domaines n'a pas été enregistré."),
+      () => arrangeDomains(payload),
+      () => setError("Le nouvel ordre des domaines n'a pas été enregistré."),
     );
   };
 
   return (
     <div className="flex h-dvh w-full overflow-hidden">
       <Sidebar
+        hubs={hubs}
+        hubsEnabled={hubsEnabled}
         domains={domains}
         stars={stars}
         user={user}
@@ -176,12 +292,23 @@ export function Workspace({ mode, user, domains: initialDomains, stars: initialS
         onFocusDomain={setFocusDomainId}
         onSaveDomain={commitDomain}
         onDeleteDomain={removeDomain}
-        onReorder={reorder}
-        onReorderCommit={commitOrder}
+        onArrange={arrange}
+        onArrangeCommit={commitArrangement}
+        onSaveHub={commitHub}
+        onDeleteHub={removeHub}
+        onZoomHub={zoomOnHub}
+        canResetPlacement={placedByHand}
+        onResetPlacement={resetPlacement}
       />
 
       <main className="relative min-w-0 flex-1">
         <Constellation
+          hubs={hubs}
+          zoomRequest={zoomRequest}
+          onZoomHub={zoomOnHub}
+          mainPosition={mainPosition}
+          canMoveHubs={positionsEnabled}
+          onPlaceHubs={placeCentres}
           domains={domains}
           stars={stars}
           statuses={statuses}
