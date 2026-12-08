@@ -1,6 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { AccountUser } from "@/lib/constellation/types";
 import { getSupabaseEnv } from "./env";
@@ -24,9 +24,28 @@ export async function createClient(): Promise<SupabaseClient | null> {
   });
 }
 
-/** Signed-in user, taken from the verified session token. */
-export async function getSessionUser(supabase: SupabaseClient): Promise<AccountUser | null> {
-  const { data } = await supabase.auth.getClaims();
+/**
+ * Supabase client for one API call, authenticated by a bearer token instead of
+ * cookies: row level security sees the token's user. Nothing is stored or refreshed.
+ */
+export function createTokenClient(accessToken?: string): SupabaseClient | null {
+  const env = getSupabaseEnv();
+  if (!env) return null;
+  return createSupabaseClient(env.url, env.key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+  });
+}
+
+/**
+ * Signed-in user, taken from the verified session token: the cookie session, or
+ * `accessToken` when given (API calls with a bearer token).
+ */
+export async function getSessionUser(
+  supabase: SupabaseClient,
+  accessToken?: string,
+): Promise<AccountUser | null> {
+  const { data } = await supabase.auth.getClaims(accessToken);
   const claims = data?.claims;
   if (!claims?.sub) return null;
   return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };

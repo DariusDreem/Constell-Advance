@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import type { AccountUser, Domain, Hub, Point, Star, Tier } from "@/lib/constellation/types";
 import { DEMO_DOMAINS, DEMO_HUBS, DEMO_STARS } from "@/lib/demo";
@@ -78,7 +79,17 @@ export async function loadConstellation(): Promise<ConstellationData> {
   if (!supabase) return demo();
   const user = await getSessionUser(supabase);
   if (!user) return demo();
+  return loadSky(supabase, user);
+}
 
+/**
+ * Loads the sky of `user` through `supabase`, a client acting as that user
+ * (session cookie on the site, bearer token in the API).
+ */
+export async function loadSky(
+  supabase: SupabaseClient,
+  user: AccountUser,
+): Promise<ConstellationData> {
   const [placedHubs, settings, stars, links] = await Promise.all([
     supabase.from("hubs").select("id, name, position, x, y").order("position"),
     supabase.from("sky_settings").select("main_x, main_y").maybeSingle(),

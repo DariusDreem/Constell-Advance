@@ -17,21 +17,23 @@ export const hubSchema = z.object({
   position: z.number().int().min(0).max(999),
 });
 
-export const starSchema = z
-  .object({
-    id,
-    domainId: id,
-    secondaryDomainId: id.nullable(),
-    title: z.string().trim().min(1, "Donne un titre au palier.").max(80, "80 caractères maximum."),
-    description: z.string().trim().max(2000, "2 000 caractères maximum."),
-    tier: z.enum(["major", "minor"]),
-    achievedAt: z.iso.datetime().nullable(),
-    currentValue: z.number().min(0, "La valeur actuelle ne peut pas être négative.").nullable(),
-    targetValue: z.number().positive("L'objectif doit être supérieur à zéro.").nullable(),
-    unit: z.string().trim().max(12, "12 caractères maximum.").nullable(),
-    createdAt: z.iso.datetime(),
-    prerequisiteIds: z.array(id).max(20, "20 prérequis maximum."),
-  })
+/** The fields of a star, before the rules that compare them (see starSchema). */
+export const starFields = z.object({
+  id,
+  domainId: id,
+  secondaryDomainId: id.nullable(),
+  title: z.string().trim().min(1, "Donne un titre au palier.").max(80, "80 caractères maximum."),
+  description: z.string().trim().max(2000, "2 000 caractères maximum."),
+  tier: z.enum(["major", "minor"]),
+  achievedAt: z.iso.datetime().nullable(),
+  currentValue: z.number().min(0, "La valeur actuelle ne peut pas être négative.").nullable(),
+  targetValue: z.number().positive("L'objectif doit être supérieur à zéro.").nullable(),
+  unit: z.string().trim().max(12, "12 caractères maximum.").nullable(),
+  createdAt: z.iso.datetime(),
+  prerequisiteIds: z.array(id).max(20, "20 prérequis maximum."),
+});
+
+export const starSchema = starFields
   .refine((star) => star.secondaryDomainId !== star.domainId, {
     message: "Le second domaine doit être différent du premier.",
     path: ["secondaryDomainId"],
