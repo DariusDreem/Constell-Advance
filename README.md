@@ -354,7 +354,9 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
 - `app/api/v1/` : une route par ressource ; `app/api/docs/` : la documentation interactive.
 - `proxy.ts` : rafraîchit la session Supabase à chaque requête (le « middleware » de Next.js 16).
 - `tests/` : placement et états (`arrange`, `constellation`, `sky`), routes de l'API (`api`),
-  accord entre le document OpenAPI et les routes (`openapi`).
+  accord entre le document OpenAPI et les routes (`openapi`), règles métier de `lib/services`
+  (`services/`), avec une base Supabase simulée en mémoire qui applique la row level security
+  (`helpers/fake-supabase.ts`).
 
 ## Règles de placement
 

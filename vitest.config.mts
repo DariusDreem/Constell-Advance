@@ -15,8 +15,9 @@ export default defineConfig({
       include: ["app/**", "components/**", "lib/**", "proxy.ts"],
       // cobertura: the format GitHub Code Quality reads; html: report to browse locally.
       reporter: ["text-summary", "html", "cobertura"],
-      // Raised step by step (40 → 60 → 80) as tests are added.
-      thresholds: { lines: 40 },
+      // Raised step by step towards 80 as tests are added, never lowered.
+      // 48: lib/services tested (measured 48.22 %).
+      thresholds: { lines: 48 },
     },
   },
 });
