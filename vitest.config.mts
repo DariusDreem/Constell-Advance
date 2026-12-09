@@ -9,5 +9,14 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      // All application code, including files no test imports yet.
+      include: ["app/**", "components/**", "lib/**", "proxy.ts"],
+      // cobertura: the format GitHub Code Quality reads; html: report to browse locally.
+      reporter: ["text-summary", "html", "cobertura"],
+      // Raised step by step (40 → 60 → 80) as tests are added.
+      thresholds: { lines: 40 },
+    },
   },
 });
