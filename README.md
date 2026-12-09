@@ -356,7 +356,8 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
 - `tests/` : placement et états (`arrange`, `constellation`, `sky`), routes de l'API (`api`),
   accord entre le document OpenAPI et les routes (`openapi`), règles métier de `lib/services`
   (`services/`), avec une base Supabase simulée en mémoire qui applique la row level security
-  (`helpers/fake-supabase.ts`).
+  (`helpers/fake-supabase.ts`), Server Actions du site (`actions/`), lecture du ciel (`data`),
+  formats (`format`), schémas de validation (`validation`) et ciel de démonstration (`demo`).
 
 ## Règles de placement
 
