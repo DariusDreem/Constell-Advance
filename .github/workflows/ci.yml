@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types et tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      code-quality: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      # Provisoire : à retirer après `npm i -D @vitest/coverage-v8@5.1.0` en local
+      # (qui ajoute la dépendance à package.json et au package-lock.json).
+      - name: Installer l'outil de couverture
+        run: npm install --no-save @vitest/coverage-v8@5.1.0
+
+      - name: Générer les types de Next.js
+        run: npx next typegen
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Vérification des types
+        run: npm run typecheck
+
+      - name: Tests et seuil de couverture
+        run: npm run test:coverage
+
+      # Lu par la règle « Restrict code coverage ». Sans GitHub Code Quality sur le
+      # dépôt, l'envoi échoue sans bloquer la CI : le seuil reste vérifié par Vitest.
+      - name: Envoyer la couverture à GitHub
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/upload-code-coverage@v1
+        with:
+          file: coverage/cobertura-coverage.xml
+          language: TypeScript
+          label: code-coverage/vitest
+
+      - name: Conserver le rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
