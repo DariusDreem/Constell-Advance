@@ -21,9 +21,9 @@ jobs:
       contents: read
       code-quality: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -48,10 +48,11 @@ jobs:
       - name: Tests et seuil de couverture
         run: npm run test:coverage
 
-      # Lu par la règle « Restrict code coverage » quand GitHub Code Quality est
-      # disponible. Sinon l'envoi ne fait qu'avertir : le seuil reste vérifié par Vitest.
+      # Lu par la règle « Restrict code coverage ». Nécessite GitHub Code Quality :
+      # activé seulement si la variable de dépôt CODE_QUALITY_ENABLED vaut « true ».
+      # Sans elle, le seuil de couverture reste vérifié par Vitest à l'étape précédente.
       - name: Envoyer la couverture à GitHub
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: vars.CODE_QUALITY_ENABLED == 'true' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         continue-on-error: true
         uses: actions/upload-code-coverage@v1
         with:
@@ -62,7 +63,7 @@ jobs:
 
       - name: Conserver le rapport de couverture
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage/
