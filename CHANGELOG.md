@@ -5,14 +5,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ## [Non publié]
 
-### Ajouté
-
-- Intégration continue GitHub Actions : lint, vérification des types, tests et seuil de couverture à chaque pull request.
-- Mises à jour Dependabot hebdomadaires (npm et GitHub Actions).
-- Modèles d'issue « Bogue » et de pull request.
-- Script `npm run test:coverage` et rapport de couverture (Cobertura et HTML).
-
-## [1.0.0] - 2026-12-08
+## [1.0.0] - 2026-12-09
 
 ### Ajouté
 
@@ -20,6 +13,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Comptes utilisateurs Supabase, avec ciel de démonstration sans compte.
 - Plusieurs centres de domaines, déplaçables dans le ciel, et rangement automatique (#2).
 - API REST `/api/v1`, documentation interactive Swagger UI et document OpenAPI 3.1 (#3).
+- Intégration continue GitHub Actions : lint, vérification des types, tests et seuil de couverture à chaque pull request (#4).
+- Mises à jour Dependabot hebdomadaires (npm et GitHub Actions) (#4).
+- Modèles d'issue « Bogue » et de pull request (#4).
+- Script `npm run test:coverage` et rapport de couverture (Cobertura et HTML) (#4).
 
 ### Corrigé
 
