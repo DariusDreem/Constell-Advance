@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ## [Non publié]
 
+### Ajouté
+
+- Tests des règles métier de `lib/services` (paliers, domaines, centres, session, écritures, erreurs) avec une base Supabase simulée en mémoire ; seuil de couverture des lignes relevé de 40 à 48 %.
+
 ## [1.0.0] - 2026-12-09
 
 ### Ajouté
