@@ -48,8 +48,8 @@ jobs:
       - name: Tests et seuil de couverture
         run: npm run test:coverage
 
-      # Lu par la règle « Restrict code coverage ». Sans GitHub Code Quality sur le
-      # dépôt, l'envoi échoue sans bloquer la CI : le seuil reste vérifié par Vitest.
+      # Lu par la règle « Restrict code coverage » quand GitHub Code Quality est
+      # disponible. Sinon l'envoi ne fait qu'avertir : le seuil reste vérifié par Vitest.
       - name: Envoyer la couverture à GitHub
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
@@ -58,10 +58,11 @@ jobs:
           file: coverage/cobertura-coverage.xml
           language: TypeScript
           label: code-coverage/vitest
+          fail-on-error: false
 
       - name: Conserver le rapport de couverture
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: coverage
           path: coverage/
