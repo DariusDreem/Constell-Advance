@@ -34,6 +34,11 @@ type Filter =
   | { kind: "in"; column: string; values: unknown[] }
   | { kind: "notNull"; column: string };
 
+interface Ordering {
+  column: string;
+  ascending: boolean;
+}
+
 /** One query as the services sent it, kept so tests can check what was written. */
 export interface LoggedQuery {
   userId: string;
@@ -41,10 +46,15 @@ export interface LoggedQuery {
   operation: Operation;
   payload?: Row | Row[];
   filters: Filter[];
+  /** Columns read, or sent back after a write (`.select(…)`). */
+  columns?: string[];
+  order?: Ordering[];
+  /** `.maybeSingle()`: one row or null instead of a list. */
+  single?: boolean;
 }
 
 interface Result {
-  data: Row[] | null;
+  data: Row[] | Row | null;
   error: DbError | null;
 }
 
@@ -76,6 +86,10 @@ export const UNIQUE_VIOLATION: DbError = {
 export const FOREIGN_KEY_VIOLATION: DbError = {
   code: "23503",
   message: "insert or update violates foreign key constraint",
+};
+export const MULTIPLE_ROWS: DbError = {
+  code: "PGRST116",
+  message: "JSON object requested, multiple rows returned",
 };
 
 export class FakeDatabase {
@@ -129,8 +143,11 @@ export class FakeDatabase {
       return { data: null, error: failure.error };
     }
     switch (query.operation) {
-      case "select":
-        return { data: project(this.visible(query), returning), error: null };
+      case "select": {
+        const rows = project(sortRows(this.visible(query), query.order ?? []), returning);
+        if (!query.single) return { data: rows, error: null };
+        return rows.length > 1 ? failure(MULTIPLE_ROWS) : { data: rows[0] ?? null, error: null };
+      }
       case "insert":
         return this.insert(query, false, returning);
       case "upsert":
@@ -207,6 +224,8 @@ class FakeQuery implements PromiseLike<Result> {
   private payload: Row | Row[] | undefined;
   private columns: string[] | null = null;
   private readonly filters: Filter[] = [];
+  private readonly ordering: Ordering[] = [];
+  private single = false;
 
   constructor(
     private readonly db: FakeDatabase,
@@ -254,18 +273,34 @@ class FakeQuery implements PromiseLike<Result> {
     return this;
   }
 
+  /** Sorts a read; nulls come last, as in PostgreSQL's ascending order. */
+  order(column: string, { ascending = true }: { ascending?: boolean } = {}): this {
+    this.readOnly("order");
+    this.ordering.push({ column, ascending });
+    return this;
+  }
+
+  maybeSingle(): this {
+    this.readOnly("maybeSingle");
+    this.single = true;
+    return this;
+  }
+
   then<T1 = Result, T2 = never>(
     onfulfilled?: ((value: Result) => T1 | PromiseLike<T1>) | null,
     onrejected?: ((reason: unknown) => T2 | PromiseLike<T2>) | null,
   ): PromiseLike<T1 | T2> {
+    const returning = this.operation === "select" ? (this.columns ?? ["*"]) : this.columns;
     const query: LoggedQuery = {
       userId: this.userId,
       table: this.table,
       operation: this.operation,
       filters: [...this.filters],
       ...(this.payload === undefined ? {} : { payload: this.payload }),
+      ...(returning ? { columns: returning } : {}),
+      ...(this.ordering.length > 0 ? { order: [...this.ordering] } : {}),
+      ...(this.single ? { single: true } : {}),
     };
-    const returning = this.operation === "select" ? (this.columns ?? ["*"]) : this.columns;
     return Promise.resolve()
       .then(() => this.db.execute(query, returning))
       .then(onfulfilled, onrejected);
@@ -279,6 +314,27 @@ class FakeQuery implements PromiseLike<Result> {
     this.payload = payload;
     return this;
   }
+
+  private readOnly(method: string): void {
+    if (this.operation !== "select") {
+      throw new Error(`Fake Supabase: .${method}() is only supported on reads.`);
+    }
+  }
+}
+
+function sortRows(rows: Row[], ordering: Ordering[]): Row[] {
+  return [...rows].sort((a, b) => {
+    for (const { column, ascending } of ordering) {
+      const left = a[column];
+      const right = b[column];
+      if (left === right) continue;
+      if (left === null || left === undefined) return 1;
+      if (right === null || right === undefined) return -1;
+      const sign = (left as number | string) < (right as number | string) ? -1 : 1;
+      return ascending ? sign : -sign;
+    }
+    return 0;
+  });
 }
 
 function matches(row: Row, filter: Filter): boolean {
