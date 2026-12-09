@@ -1,0 +1,64 @@
+name: Bogue
+description: Signaler une anomalie détectée en recette, par les tests ou en production
+title: "[Bogue] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: severite
+    attributes:
+      label: Sévérité
+      description: "Bloquant : fonctionnalité inutilisable. Majeur : contournement possible. Mineur : gêne sans impact fonctionnel."
+      options:
+        - Bloquant
+        - Majeur
+        - Mineur
+    validations:
+      required: true
+  - type: dropdown
+    id: origine
+    attributes:
+      label: Détecté pendant
+      options:
+        - Recette (preview Vercel)
+        - Tests automatisés
+        - Production
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version ou URL concernée
+      placeholder: v1.0.0, ou l'URL de la preview
+  - type: input
+    id: scenario
+    attributes:
+      label: Scénario du cahier de recettes
+      placeholder: ex. REC-07
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes pour reproduire
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: obtenu
+    attributes:
+      label: Résultat obtenu
+      description: Message d'erreur, capture d'écran, extrait de logs.
+    validations:
+      required: true
+  - type: textarea
+    id: analyse
+    attributes:
+      label: Analyse et correction
+      description: À compléter pendant le traitement (cause, correctif, test de non-régression ajouté).
