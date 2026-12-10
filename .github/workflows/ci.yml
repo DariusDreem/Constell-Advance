@@ -63,3 +63,38 @@ jobs:
           name: coverage
           path: coverage/
           retention-days: 14
+
+  # Not among the checks required to merge (branch protection): a failure shows
+  # in the pull request without blocking it. The report keeps the axe results,
+  # and the screenshot and trace of every failed test.
+  e2e:
+    name: Tests de bout en bout (e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      # Chromium and the system libraries it needs; not cached, as Playwright
+      # advises: restoring the cache takes about as long as downloading.
+      - name: Installer Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+
+      # Builds the site and starts it in demo mode (playwright.config.ts): no secret needed.
+      - name: Tests de bout en bout et audit axe
+        run: npm run test:e2e
+
+      - name: Conserver le rapport Playwright
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
