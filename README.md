@@ -24,6 +24,7 @@ prérequis sont atteints, comme dans un arbre de compétences.
   - [Erreurs](#erreurs)
   - [Règles métier](#règles-métier)
   - [Exemple complet](#exemple-complet)
+  - [Sécurité](#sécurité)
 - [Organisation du code](#organisation-du-code)
 - [Règles de placement](#règles-de-placement)
 - [Animations et mouvement réduit](#animations-et-mouvement-réduit)
@@ -68,6 +69,8 @@ migrations : un centre ne peut pas être créé tant que `0002` n'a pas été ex
 | `npm test`              | Tests du code serveur et des composants React (Vitest)        |
 | `npm run test:coverage` | Les mêmes tests avec la couverture (seuil : 80 % des lignes)  |
 | `npm run test:e2e`      | Tests de bout en bout et audit axe, site compilé, en démonstration (Playwright) |
+| `npm run lint:openapi`  | Valide le contrat `docs/openapi.json` (Redocly, règles strictes)              |
+| `npm run openapi:update`| Régénère `docs/openapi.json` après une modification de l'API                  |
 
 Avant le premier `npm run test:e2e`, `npx playwright install chromium` télécharge le navigateur de
 test. Ce que couvrent ces tests, et les parcours avec compte qui restent manuels :
@@ -99,7 +102,9 @@ Deux façons de s'authentifier :
 
 Les schémas du document OpenAPI sont générés à partir des schémas Zod qui valident les requêtes,
 et un test vérifie que chaque route de `app/api/v1/` y est décrite, avec ses méthodes : le document
-ne peut pas diverger du code.
+ne peut pas diverger du code. Le contrat est aussi versionné dans `docs/openapi.json`, validé par
+Redocly en CI, et des tests de contrat vérifient que les réponses réelles de l'API respectent ses
+schémas ([docs/securite-api.md](docs/securite-api.md#1-contrat-de-lapi--publié-vérifié-respecté)).
 
 ### Inventaire des ressources
 
@@ -343,6 +348,18 @@ curl -X PUT $API/stars/<10km> \
 curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
 ```
 
+### Sécurité
+
+Le détail est dans [docs/securite-api.md](docs/securite-api.md) : validation des JWT, flux OAuth 2.0
+(et pourquoi OpenID Connect n'est pas retenu), matrice des droits par rôle, objet et opération,
+Content-Security-Policy et journal des événements de sécurité. En bref :
+
+- chaque utilisateur ne voit et ne modifie que son ciel ; l'objet d'un autre répond **404** ;
+- les pages n'exécutent que les scripts portant le nonce de leur requête ; les pages sont donc
+  rendues à chaque requête ;
+- les refus d'authentification, les jetons émis et les violations de la politique sont écrits en
+  JSON dans les journaux du serveur (`"type":"security"`), sans mot de passe, jeton ni email.
+
 ## Organisation du code
 
 - `lib/constellation/layout.ts` : placement des étoiles d'une constellation. Fonction pure et
@@ -360,7 +377,10 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   schémas (`schemas.ts`), document OpenAPI (`openapi.ts`), routes communes aux ressources
   (`resources.ts`).
 - `app/api/v1/` : une route par ressource ; `app/api/docs/` : la documentation interactive.
-- `proxy.ts` : rafraîchit la session Supabase à chaque requête (le « middleware » de Next.js 16).
+- `proxy.ts` : avant chaque page et route de l'API, envoie la Content-Security-Policy avec un nonce
+  neuf et rafraîchit la session Supabase (le « middleware » de Next.js 16).
+- `lib/security/` : la Content-Security-Policy (`csp.ts`) et le journal des événements de sécurité
+  (`log.ts`) ; `app/api/csp-report/` reçoit les violations signalées par les navigateurs.
 - `components/motion/` : la préférence « réduire les animations » du visiteur
   (`usePrefersReducedMotion`), le bouton de pause (`AnimationToggle`, `useAnimationsPaused`) et
   `MotionProvider`, qui applique l'un ou l'autre à toutes les animations `motion`.
@@ -383,7 +403,8 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   que l'anneau de focus est bien défini ; `contrast.test.ts` calcule les contrastes des textes et
   des formes sur le ciel.
 - `e2e/` : tests de bout en bout (Playwright) : parcours d'un visiteur sur le site compilé
-  (`parcours.spec.ts`) et audit axe de chaque page (`accessibilite.spec.ts`) ; réglages dans
+  (`parcours.spec.ts`), audit axe de chaque page (`accessibilite.spec.ts`) et
+  Content-Security-Policy dans un vrai navigateur (`securite.spec.ts`) ; réglages dans
   `playwright.config.ts`.
 
 ## Règles de placement

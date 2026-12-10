@@ -13,6 +13,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Respect du réglage « réduire les animations » du système (`prefers-reduced-motion`) : fond étoilé immobile, zooms instantanés, animations CSS arrêtées, mouvements `motion` instantanés ; le réglage est suivi en direct.
 - Accessibilité : bouton « Mettre les animations en pause » retenu dans le navigateur, vue en liste du ciel pour les lecteurs d'écran, liens d'évitement, annonce de chaque modification d'un palier, déplacement des centres aux flèches et réordonnancement des domaines sans glisser-déposer, test automatique des contrastes.
 - Tests de bout en bout avec Playwright sur le site compilé, en démonstration : parcours au clavier et à la souris, audit axe-core (WCAG 2.2 A et AA) de chaque page, job `e2e` non bloquant en CI avec le rapport en artefact.
+- Content-Security-Policy à nonce sur toutes les pages (`proxy.ts`), politique dédiée par hash pour la documentation Swagger, politique fermée pour les réponses JSON, et point `/api/csp-report` pour les violations.
+- Journal des événements de sécurité en JSON (connexions, jetons émis ou refusés, 401, écritures venues d'un autre site, violations CSP), sans mot de passe, jeton ni email.
+- Contrat OpenAPI versionné dans `docs/openapi.json`, validé par Redocly (`recommended-strict`) en CI, et tests de contrat qui valident les réponses réelles de 9 opérations contre ses schémas.
+- `docs/securite-api.md` : JWT, OAuth 2.0, OpenID Connect documenté comme non retenu, matrice rôles × objets × opérations, CSP et journal.
+
+### Modifié
+
+- Toutes les pages sont rendues à chaque requête (et non plus servies depuis une coquille statique), pour que leurs scripts portent le nonce de la Content-Security-Policy.
 
 ### Corrigé
 

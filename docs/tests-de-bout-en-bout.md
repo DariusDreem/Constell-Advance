@@ -103,6 +103,20 @@ page.getByLabel("Mot de passe").filter({ visible: true })
 
 Stabilité : la suite complète (16 tests) a été lancée trois fois de suite en local (`--repeat-each=3`) : 48 exécutions réussies, aucune instable.
 
+## Content-Security-Policy dans le navigateur
+
+`e2e/securite.spec.ts` vérifie, sur le site compilé, que les pages fonctionnent sous leur Content-Security-Policy (détail : [securite-api.md](securite-api.md#8-content-security-policy-et-en-têtes-de-sécurité)). Les violations sont écoutées dès le premier octet de la page (`securitypolicyviolation`, script d'initialisation de Playwright).
+
+| Test | Ce qui est vérifié |
+| --- | --- |
+| Ciel | `/` chargé, vue en liste, formulaire « Nouveau palier » : politique à nonce et `'strict-dynamic'`, aucune violation |
+| Connexion et inscription | `/login`, puis le lien vers `/register` (navigation côté client) : aucune violation |
+| Documentation Swagger | `/api/docs` s'affiche et s'ouvre (fichiers chargés depuis jsDelivr) sous sa politique par hash : aucune violation |
+| Nonce | Deux chargements de `/login` donnent deux nonces différents |
+| Blocage | Un gestionnaire `onclick` injecté ne s'exécute pas et une image d'un autre site est refusée : deux violations signalées |
+
+Le test Swagger dépend du CDN jsDelivr : hors ligne, il échoue sans que le site soit en cause.
+
 ## Parcours qui demandent un compte (non automatisés)
 
 Ces parcours écrivent dans une base Supabase. Les automatiser demanderait un projet Supabase dédié aux tests, et ses clés en secret de la CI. Or les consignes du projet excluent de toucher aux secrets, aux réglages GitHub et à la base de production. Ils restent donc à exécuter à la main, sur la preview Vercel d'une pull request, avec un compte de test. Le cahier de recettes (lot 9) les reprendra.
