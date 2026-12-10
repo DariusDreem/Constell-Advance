@@ -6,6 +6,7 @@ import {
   installMatchMedia,
   installPointerCapture,
   installSvgSize,
+  setReducedMotion,
 } from "../helpers/browser";
 
 /*
@@ -20,6 +21,9 @@ installPointerCapture();
 
 beforeEach(() => {
   installMatchMedia();
+  // Every test starts without the "reduce motion" setting; listeners left by
+  // libraries (motion keeps one per test file) are told as well.
+  setReducedMotion(false);
   window.localStorage.clear();
 });
 

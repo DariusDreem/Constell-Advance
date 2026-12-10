@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Space_Grotesk } from "next/font/google";
 import { Starfield } from "@/components/cosmos/Starfield";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div aria-hidden className="cosmos">
           <Starfield />
         </div>
-        {children}
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   );

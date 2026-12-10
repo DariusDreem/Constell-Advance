@@ -1,6 +1,7 @@
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Starfield } from "../../components/cosmos/Starfield";
+import { setReducedMotion } from "../helpers/browser";
 
 /*
  * components/cosmos/Starfield.tsx: the twinkling background, drawn on a canvas
@@ -164,6 +165,54 @@ describe("Starfield", () => {
     // Assert
     expect(frames.waiting()).toBe(0);
     expect(canvas.width).toBe(1000);
+  });
+
+  describe("mouvement réduit", () => {
+    it("dessine un ciel immobile, une seule fois, à sa luminosité moyenne", () => {
+      // Arrange
+      setReducedMotion(true);
+
+      // Act
+      render(<Starfield />);
+
+      // Assert
+      expect(drawing.context.arc).toHaveBeenCalledTimes(STAR_COUNT);
+      expect(frames.waiting()).toBe(0);
+      expect(drawing.alphas).toHaveLength(STAR_COUNT);
+      for (const alpha of drawing.alphas) {
+        expect(alpha).toBeGreaterThan(0);
+        expect(alpha).toBeLessThanOrEqual(0.8 * 0.62);
+      }
+    });
+
+    it("redessine le même ciel immobile quand la fenêtre change de taille", () => {
+      // Arrange
+      setReducedMotion(true);
+      render(<Starfield />);
+      const still = drawing.alphas.splice(0);
+
+      // Act
+      setWindow(800, 500);
+      window.dispatchEvent(new Event("resize"));
+
+      // Assert
+      expect(drawing.context.clearRect).toHaveBeenLastCalledWith(0, 0, 800, 500);
+      expect(drawing.alphas).toEqual(still);
+      expect(frames.waiting()).toBe(0);
+    });
+
+    it("s'arrête si le réglage est activé pendant la visite, et reprend s'il est retiré", () => {
+      // Arrange
+      render(<Starfield />);
+      expect(frames.waiting()).toBe(1);
+
+      // Act & Assert
+      act(() => setReducedMotion(true));
+      expect(frames.waiting()).toBe(0);
+      expect(drawing.context.arc).toHaveBeenCalledTimes(STAR_COUNT);
+      act(() => setReducedMotion(false));
+      expect(frames.waiting()).toBe(1);
+    });
   });
 
   it("n'anime rien quand le navigateur ne fournit pas de contexte 2D", () => {

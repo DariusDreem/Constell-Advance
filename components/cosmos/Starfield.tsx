@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 
 const TAU = Math.PI * 2;
 const STAR_COUNT = 420;
@@ -17,9 +18,17 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** Twinkling background stars, drawn on a full-screen canvas. */
+/** Average brightness of a twinkling star (0.62 + 0.38 × sin), used when nothing moves. */
+const STILL_TWINKLE = 0.62;
+
+/**
+ * Twinkling background stars, drawn on a full-screen canvas. When the visitor
+ * asks for less motion, the same sky is drawn once, still, at its average
+ * brightness, and redrawn only when the window is resized.
+ */
 export function Starfield() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const canvas = ref.current;
@@ -41,6 +50,21 @@ export function Starfield() {
     let height = 0;
     let frame = 0;
 
+    const paint = (time: number) => {
+      const seconds = time / 1000;
+      context.clearRect(0, 0, width, height);
+      for (const star of stars) {
+        const twinkle = reducedMotion
+          ? STILL_TWINKLE
+          : 0.62 + 0.38 * Math.sin(seconds * star.speed + star.phase);
+        context.globalAlpha = star.base * twinkle;
+        context.fillStyle = star.tint;
+        context.beginPath();
+        context.arc(star.x * width, star.y * height, star.radius, 0, TAU);
+        context.fill();
+      }
+    };
+
     const resize = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
@@ -48,29 +72,23 @@ export function Starfield() {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      // Resizing clears the canvas: a still sky must be drawn again at once.
+      if (reducedMotion) paint(0);
     };
 
-    const draw = (time: number) => {
-      const seconds = time / 1000;
-      context.clearRect(0, 0, width, height);
-      for (const star of stars) {
-        context.globalAlpha = star.base * (0.62 + 0.38 * Math.sin(seconds * star.speed + star.phase));
-        context.fillStyle = star.tint;
-        context.beginPath();
-        context.arc(star.x * width, star.y * height, star.radius, 0, TAU);
-        context.fill();
-      }
-      frame = requestAnimationFrame(draw);
+    const animate = (time: number) => {
+      paint(time);
+      frame = requestAnimationFrame(animate);
     };
 
     resize();
     window.addEventListener("resize", resize);
-    frame = requestAnimationFrame(draw);
+    if (!reducedMotion) frame = requestAnimationFrame(animate);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
     };
-  }, []);
+  }, [reducedMotion]);
 
   return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
 }
