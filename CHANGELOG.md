@@ -12,10 +12,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Tests des composants React (formulaires d'authentification, de palier, de domaine et de centre, fenêtre d'un palier, panneau latéral, ciel, fond étoilé, écran complet) avec Testing Library dans jsdom, à la souris et au clavier ; seuil de couverture des lignes relevé de 52 à 80 %.
 - Respect du réglage « réduire les animations » du système (`prefers-reduced-motion`) : fond étoilé immobile, zooms instantanés, animations CSS arrêtées, mouvements `motion` instantanés ; le réglage est suivi en direct.
 - Accessibilité : bouton « Mettre les animations en pause » retenu dans le navigateur, vue en liste du ciel pour les lecteurs d'écran, liens d'évitement, annonce de chaque modification d'un palier, déplacement des centres aux flèches et réordonnancement des domaines sans glisser-déposer, test automatique des contrastes.
+- Tests de bout en bout avec Playwright sur le site compilé, en démonstration : parcours au clavier et à la souris, audit axe-core (WCAG 2.2 A et AA) de chaque page, job `e2e` non bloquant en CI avec le rapport en artefact.
 
 ### Corrigé
 
 - Accessibilité au clavier et aux lecteurs d'écran : anneau de focus visible partout, focus retenu dans le formulaire d'un palier et rendu à l'élément d'origine, boutons du panneau atteignables au clavier, choix « Importance » et prérequis nommés, consigne du mot de passe et erreur de progression reliées à leur champ, textes pâles et bords de champs portés aux seuils de contraste.
+- Texte visible des étoiles retrouvé dans leur nom accessible (WCAG 2.5.3), défaut relevé par l'audit axe.
 
 ## [1.0.0] - 2026-12-09
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useId, useState } from "react";
+import { Fragment, memo, useId, useState } from "react";
 import { STATUS_LABEL } from "@/lib/constellation/describe";
 import type { LayoutNode } from "@/lib/constellation/layout";
 import { LOCKED_STAR_COLOR, STAR_FILL_OPACITY, STAR_LABEL_OPACITY } from "@/lib/constellation/palette";
@@ -171,10 +171,16 @@ export const StarNode = memo(function StarNode({
           pointerEvents="none"
           style={{ paintOrder: "stroke" }}
         >
+          {/* A space between the lines, so that the text reads « Courir le semi de
+              Paris » and not « Courir lesemi de Paris »: the visible label must be
+              found in the accessible name (WCAG 2.5.3, voice control). */}
           {lines.map((line, index) => (
-            <tspan key={index} x="0" dy={index === 0 ? 0 : fontSize * 1.15}>
-              {line}
-            </tspan>
+            <Fragment key={index}>
+              {index > 0 && " "}
+              <tspan x="0" dy={index === 0 ? 0 : fontSize * 1.15}>
+                {line}
+              </tspan>
+            </Fragment>
           ))}
         </text>
       )}

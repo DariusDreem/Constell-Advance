@@ -204,8 +204,10 @@ describe("StarNode", () => {
       // Act
       renderNode({ star: { ...TEN_KM, title: "Courir le semi de Paris" }, showLabel: true });
 
-      // Assert
+      // Assert: two lines, read as one sentence, found in the star's name (WCAG 2.5.3).
       expect(labelLines()).toEqual(["Courir le", "semi de Paris"]);
+      expect(document.querySelector("text")).toHaveTextContent(/^Courir le semi de Paris$/);
+      expect(screen.getByRole("button")).toHaveAccessibleName("Courir le semi de Paris, Accessible");
     });
 
     it("abrège une ligne trop longue avec des points de suspension", () => {

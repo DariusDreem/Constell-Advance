@@ -43,3 +43,9 @@ next-env.d.ts
 
 # local tooling (machine-specific paths)
 /.claude/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

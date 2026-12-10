@@ -67,6 +67,11 @@ migrations : un centre ne peut pas être créé tant que `0002` n'a pas été ex
 | `npm run typecheck`     | Vérification des types TypeScript                             |
 | `npm test`              | Tests du code serveur et des composants React (Vitest)        |
 | `npm run test:coverage` | Les mêmes tests avec la couverture (seuil : 80 % des lignes)  |
+| `npm run test:e2e`      | Tests de bout en bout et audit axe, site compilé, en démonstration (Playwright) |
+
+Avant le premier `npm run test:e2e`, `npx playwright install chromium` télécharge le navigateur de
+test. Ce que couvrent ces tests, et les parcours avec compte qui restent manuels :
+[docs/tests-de-bout-en-bout.md](docs/tests-de-bout-en-bout.md).
 
 ## API REST
 
@@ -377,6 +382,9 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   feuille de style s'arrête quand le visiteur demande moins de mouvement ou met en pause, et
   que l'anneau de focus est bien défini ; `contrast.test.ts` calcule les contrastes des textes et
   des formes sur le ciel.
+- `e2e/` : tests de bout en bout (Playwright) : parcours d'un visiteur sur le site compilé
+  (`parcours.spec.ts`) et audit axe de chaque page (`accessibilite.spec.ts`) ; réglages dans
+  `playwright.config.ts`.
 
 ## Règles de placement
 
@@ -486,5 +494,6 @@ en sont exemptés, comme le permet le WCAG.
   conforme.
 - Les lignes entre paliers sont discrètes ; ce qu'elles montrent (les prérequis) est dit dans
   la description de chaque étoile et dans la vue en liste.
-- Ces vérifications sont automatiques. L'audit RGAA complet, avec lecteur d'écran (NVDA) et
-  zoom à 200 %, reste à faire.
+- Ces vérifications sont automatiques, y compris l'audit axe des pages (WCAG 2.2 A et AA, voir
+  [docs/tests-de-bout-en-bout.md](docs/tests-de-bout-en-bout.md)). L'audit RGAA complet, avec
+  lecteur d'écran (NVDA) et zoom à 200 %, reste à faire.
