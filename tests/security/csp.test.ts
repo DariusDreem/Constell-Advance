@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+// The Swagger page is read with the browser's HTML parser (DOMParser), as a
+// browser reads it, rather than with regular expressions.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { GET as docsPage } from "../../app/api/docs/route";
@@ -89,6 +92,14 @@ describe("API_POLICY : les réponses JSON de l'API", () => {
   });
 });
 
+/** The Swagger page as a browser sees it: its headers, and its HTML parsed. */
+async function docsDocument() {
+  const response = docsPage();
+  const document = new DOMParser().parseFromString(await response.text(), "text/html");
+  const policy = directives(response.headers.get("content-security-policy") ?? "");
+  return { response, document, policy };
+}
+
 describe("page Swagger (/api/docs)", () => {
   it("n'autorise que ses deux fichiers épinglés du CDN", () => {
     // Act
@@ -104,31 +115,34 @@ describe("page Swagger (/api/docs)", () => {
     expect(policy["frame-ancestors"]).toEqual(["'none'"]);
   });
 
-  it("envoie une politique dont le hash est celui de son script inline", async () => {
+  it("envoie une politique dont le hash est celui de son unique script inline", async () => {
     // Act
-    const response = docsPage();
-    const html = await response.text();
+    const { response, document, policy } = await docsDocument();
 
-    // Assert
-    const policy = directives(response.headers.get("content-security-policy") ?? "");
-    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+    // Assert: the browser hashes the text of the script as parsed.
+    const inline = [...document.querySelectorAll("script:not([src])")].map(
+      (script) => script.textContent ?? "",
+    );
     expect(inline).toHaveLength(1);
     const hash = createHash("sha256").update(inline[0]).digest("base64");
     expect(policy["script-src"]).toContain(`'sha256-${hash}'`);
+    expect(inline[0]).toContain("validatorUrl: null");
     expect(response.headers.get("reporting-endpoints")).toBe(REPORTING_ENDPOINTS);
   });
 
-  it("charge chaque fichier du CDN avec son empreinte (SRI) et sans badge tiers", async () => {
+  it("charge chaque fichier du CDN avec son empreinte (SRI), et rien d'autre", async () => {
     // Act
-    const response = docsPage();
-    const html = await response.text();
+    const { document, policy } = await docsDocument();
 
     // Assert
-    const policy = directives(response.headers.get("content-security-policy") ?? "");
-    const external = [...html.matchAll(/(?:src|href)="(https:[^"]+)" integrity="(sha384-[^"]+)"/g)];
-    expect(external.map((match) => match[1]).sort()).toEqual(
+    const external = [...document.querySelectorAll("script[src], link[href]")];
+    for (const element of external) {
+      expect(element.getAttribute("integrity")).toMatch(/^sha384-/);
+      expect(element.getAttribute("crossorigin")).toBe("anonymous");
+    }
+    const urls = external.map((element) => element.getAttribute("src") ?? element.getAttribute("href"));
+    expect(urls.sort()).toEqual(
       [...policy["script-src"].filter((source) => source.startsWith("https:")), ...policy["style-src"]].sort(),
     );
-    expect(html).toContain("validatorUrl: null");
   });
 });
