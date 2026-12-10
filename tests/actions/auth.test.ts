@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signIn, signOut, signUp } from "../../lib/actions/auth";
 import { NOT_CONFIGURED, type AuthState } from "../../lib/actions/types";
+import { captureSecurityLog } from "../helpers/security-log";
+import { ALICE } from "../helpers/sky-fixtures";
 
 /*
  * lib/actions/auth.ts: sign in, sign up and sign out on the site. Supabase
@@ -24,7 +26,11 @@ vi.mock("next/navigation", () => navigation);
 
 const requestHeaders = vi.hoisted(() => ({ origin: null as string | null }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(requestHeaders.origin ? { origin: requestHeaders.origin } : {}),
+  headers: async () =>
+    new Headers({
+      "x-forwarded-for": "203.0.113.7, 10.0.0.1",
+      ...(requestHeaders.origin ? { origin: requestHeaders.origin } : {}),
+    }),
 }));
 
 const auth = vi.hoisted(() => ({
@@ -47,8 +53,12 @@ function form(email: string, password: string): FormData {
   return data;
 }
 
+let securityLog: ReturnType<typeof captureSecurityLog>;
+
 beforeEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllMocks();
+  securityLog = captureSecurityLog();
   supabaseServer.configured = true;
   requestHeaders.origin = "https://constellation.example";
 });
@@ -56,7 +66,7 @@ beforeEach(() => {
 describe("signIn", () => {
   it("connecte l'utilisateur et l'envoie sur son ciel", async () => {
     // Arrange
-    auth.signInWithPassword.mockResolvedValue({ error: null });
+    auth.signInWithPassword.mockResolvedValue({ data: { user: { id: ALICE.id } }, error: null });
 
     // Act
     const attempt = signIn(EMPTY, form("alice@exemple.fr", "motdepasse"));
@@ -68,6 +78,14 @@ describe("signIn", () => {
       email: "alice@exemple.fr",
       password: "motdepasse",
     });
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({
+        event: "auth.login.succeeded",
+        level: "info",
+        ip: "203.0.113.7",
+        userId: ALICE.id,
+      }),
+    ]);
   });
 
   it("refuse un formulaire invalide sans interroger Supabase", async () => {
@@ -77,6 +95,9 @@ describe("signIn", () => {
     // Assert
     expect(state).toEqual({ error: WRONG_CREDENTIALS, notice: null });
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({ event: "auth.login.refused", reason: "invalid_input" }),
+    ]);
   });
 
   it("donne le même message pour un email inconnu et un mauvais mot de passe", async () => {
@@ -93,6 +114,30 @@ describe("signIn", () => {
     expect(navigation.redirect).not.toHaveBeenCalled();
   });
 
+  it("journalise une connexion refusée sans l'email ni le mot de passe", async () => {
+    // Arrange
+    auth.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { code: "invalid_credentials", message: "Invalid login credentials" },
+    });
+
+    // Act
+    await signIn(EMPTY, form("alice@exemple.fr", "mauvais-mdp"));
+
+    // Assert
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({
+        event: "auth.login.refused",
+        level: "warn",
+        method: "POST",
+        path: "/login",
+        ip: "203.0.113.7",
+        reason: "invalid_credentials",
+      }),
+    ]);
+    expect(securityLog.lines().join(" ")).not.toMatch(/alice@exemple\.fr|mauvais-mdp/);
+  });
+
   it("explique qu'il faut d'abord confirmer son email", async () => {
     // Arrange
     auth.signInWithPassword.mockResolvedValue({ error: { code: "email_not_confirmed" } });
@@ -104,6 +149,9 @@ describe("signIn", () => {
     expect(state.error).toBe(
       "Ton email n'est pas encore confirmé : ouvre le lien reçu à l'inscription.",
     );
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({ event: "auth.login.refused", reason: "email_not_confirmed" }),
+    ]);
   });
 
   it("prévient quand Supabase n'est pas configuré", async () => {

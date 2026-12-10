@@ -3,6 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { connection, type NextRequest } from "next/server";
 import { fail } from "@/lib/services/result";
 import { requireUser, userFromToken, type Session, type SignedIn } from "@/lib/services/session";
+import { logSecurityEvent, requestFacts } from "@/lib/security/log";
 import { idSchema } from "@/lib/validation";
 import { failure, problem } from "./http";
 
@@ -31,18 +32,32 @@ function sameOrigin(request: NextRequest): boolean {
   }
 }
 
+/** Logs a refused authentication, with how the client tried to authenticate. */
+function refused(request: NextRequest, session: Session, reason: string): Session {
+  if (!session.ok && session.kind === "unauthenticated") {
+    logSecurityEvent("api.unauthenticated", requestFacts(request), { reason });
+  }
+  return session;
+}
+
 /** Bearer token first (apps, scripts), else the session cookie of the site. */
 async function authenticate(request: NextRequest): Promise<Session> {
   const header = request.headers.get("authorization");
   if (header !== null) {
     const match = /^Bearer +(\S+)$/i.exec(header.trim());
-    if (!match) return fail("unauthenticated", "En-tête attendu : Authorization: Bearer <jeton>.");
-    return userFromToken(match[1]);
+    if (!match) {
+      const session = fail("unauthenticated", "En-tête attendu : Authorization: Bearer <jeton>.");
+      return refused(request, session, "malformed_authorization");
+    }
+    return refused(request, await userFromToken(match[1]), "invalid_token");
   }
   if (!SAFE_METHODS.has(request.method) && !sameOrigin(request)) {
+    logSecurityEvent("api.cross_site_refused", requestFacts(request), {
+      origin: request.headers.get("origin"),
+    });
     return fail("forbidden", "Requête refusée : elle vient d'un autre site.");
   }
-  return requireUser();
+  return refused(request, await requireUser(), "no_session");
 }
 
 /**

@@ -37,6 +37,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Redocly, règles « recommended-strict » (redocly.yaml) : le contrat publié doit
+      # être un OpenAPI 3.1 valide. Les tests vérifient ensuite qu'il est à jour et
+      # que les réponses de l'API le respectent (tests/openapi.test.ts, tests/contract.test.ts).
+      - name: Validation du contrat OpenAPI
+        run: npm run lint:openapi
+
       - name: Vérification des types
         run: npm run typecheck
 

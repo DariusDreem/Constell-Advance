@@ -1,0 +1,8 @@
+# Lint du contrat OpenAPI (docs/openapi.json) : `npm run lint:openapi`, lancé en CI.
+# recommended-strict : les règles « recommended » de Redocly, où chaque avertissement
+# devient une erreur ; tout nouveau défaut du contrat fait donc échouer la CI.
+# Les deux exceptions connues sont listées, avec leur raison, dans .redocly.lint-ignore.yaml.
+extends:
+  - recommended-strict
+# Pas de télémétrie : rien n'est envoyé à Redocly, ni depuis la CI ni depuis un poste.
+telemetry: off

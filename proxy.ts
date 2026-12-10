@@ -1,35 +1,71 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  API_POLICY,
+  createNonce,
+  CSP_REPORT_PATH,
+  pagePolicy,
+  REPORTING_ENDPOINTS,
+} from "@/lib/security/csp";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
-/** Refreshes the Supabase session cookie before the page renders. */
+/** The Swagger UI page sends its own policy (app/api/docs/route.ts). */
+const DOCS_PATH = "/api/docs";
+
+/** The Content-Security-Policy of a response, by path; null when the route sets its own. */
+function policyFor(pathname: string, nonce: string): string | null {
+  if (pathname === DOCS_PATH) return null;
+  if (pathname.startsWith("/api/")) return API_POLICY;
+  return pagePolicy(nonce, { dev: process.env.NODE_ENV === "development" });
+}
+
+/**
+ * Runs before every page and API route:
+ * - gives each page a fresh CSP nonce (lib/security/csp.ts);
+ * - refreshes the Supabase session cookie before the page renders;
+ * - sends signed-in users away from the login and register pages.
+ */
 export async function proxy(request: NextRequest) {
-  const env = getSupabaseEnv();
-  if (!env) return NextResponse.next({ request });
-
-  let response = NextResponse.next({ request });
-  const supabase = createServerClient(env.url, env.key, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(list, headers) {
-        for (const { name, value } of list) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of list) response.cookies.set(name, value, options);
-        for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
-      },
-    },
-  });
-
-  const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims?.sub);
   const { pathname } = request.nextUrl;
+  const policy = policyFor(pathname, createNonce());
 
+  const refreshed: { name: string; value: string; options: object }[] = [];
+  const refreshHeaders: Record<string, string> = {};
+  let signedIn = false;
+  const env = getSupabaseEnv();
+  if (env && pathname !== CSP_REPORT_PATH) {
+    const supabase = createServerClient(env.url, env.key, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(list, headers) {
+          // The page rendered next reads the refreshed cookie from the request.
+          for (const { name, value } of list) request.cookies.set(name, value);
+          refreshed.push(...list);
+          Object.assign(refreshHeaders, headers);
+        },
+      },
+    });
+    const { data } = await supabase.auth.getClaims();
+    signedIn = Boolean(data?.claims?.sub);
+  }
+
+  let response: NextResponse;
   if (signedIn && (pathname === "/login" || pathname === "/register")) {
     const home = request.nextUrl.clone();
     home.pathname = "/";
-    const redirect = NextResponse.redirect(home);
-    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
-    return redirect;
+    response = NextResponse.redirect(home);
+  } else {
+    // Next.js finds the nonce in the request's policy and adds it to its scripts.
+    const headers = new Headers(request.headers);
+    if (policy) headers.set("Content-Security-Policy", policy);
+    response = NextResponse.next({ request: { headers } });
+  }
+
+  for (const { name, value, options } of refreshed) response.cookies.set(name, value, options);
+  for (const [name, value] of Object.entries(refreshHeaders)) response.headers.set(name, value);
+  if (policy) {
+    response.headers.set("Content-Security-Policy", policy);
+    response.headers.set("Reporting-Endpoints", REPORTING_ENDPOINTS);
   }
   return response;
 }
