@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CheckIcon, CloseIcon, LockIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { STATUS_LABEL } from "@/lib/constellation/describe";
 import { progressRatio } from "@/lib/constellation/status";
@@ -24,7 +24,11 @@ interface StarPanelProps {
   inline?: boolean;
 }
 
-/** Small window shown next to a star: status, numeric progress, prerequisites, actions. */
+/**
+ * Small window shown next to a star: status, numeric progress, prerequisites,
+ * actions. It takes the focus when it opens, so the keyboard reaches its
+ * actions at once, and gives it back to its star when it closes.
+ */
 export function StarPanel({
   star,
   status,
@@ -43,14 +47,27 @@ export function StarPanel({
   const [draft, setDraft] = useState(star.currentValue === null ? "" : String(star.currentValue));
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const errorId = useId();
+
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+
+  /** Closes; when the focus was inside, it goes back to the star (in the sky or in the list). */
+  const close = useCallback(() => {
+    const hadFocus = ref.current?.contains(document.activeElement) ?? false;
+    onClose();
+    if (hadFocus) document.querySelector<HTMLElement>(`[data-star-id="${star.id}"]`)?.focus();
+  }, [onClose, star.id]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [close]);
 
   const domain = domains.find((d) => d.id === star.domainId);
   const secondary = domains.find((d) => d.id === star.secondaryDomainId);
@@ -74,6 +91,8 @@ export function StarPanel({
 
   return (
     <section
+      ref={ref}
+      tabIndex={-1}
       role={inline ? "region" : "dialog"}
       aria-label={`Palier : ${star.title}`}
       className="glass flex min-h-0 w-full flex-col rounded-2xl shadow-[0_18px_50px_rgb(0_0_0/0.55)]"
@@ -82,7 +101,7 @@ export function StarPanel({
         <StatusBadge status={status} />
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           aria-label="Fermer"
           className="grid h-7 w-7 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
         >
@@ -136,6 +155,8 @@ export function StarPanel({
                 inputMode="decimal"
                 value={draft}
                 aria-label="Valeur actuelle"
+                aria-invalid={invalid}
+                aria-describedby={invalid ? errorId : undefined}
                 placeholder="Valeur actuelle"
                 onChange={(event) => setDraft(event.target.value)}
               />
@@ -143,7 +164,11 @@ export function StarPanel({
                 Mettre à jour
               </button>
             </form>
-            {invalid && <p className="text-xs text-rose-200">Entre un nombre positif.</p>}
+            {invalid && (
+              <p id={errorId} role="alert" className="text-xs text-rose-200">
+                Entre un nombre positif.
+              </p>
+            )}
           </section>
         )}
 

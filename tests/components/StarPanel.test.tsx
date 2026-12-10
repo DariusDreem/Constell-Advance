@@ -68,6 +68,74 @@ describe("StarPanel", () => {
       // Assert
       expect(onClose).toHaveBeenCalledTimes(2);
     });
+
+    it("prend le focus à l'ouverture, pour que le clavier atteigne ses actions tout de suite", () => {
+      // Act
+      renderPanel(TEN_KM);
+
+      // Assert
+      expect(screen.getByRole("dialog", { name: "Palier : 10 km" })).toHaveFocus();
+    });
+
+    it.each([
+      ["la touche Échap", "{Escape}"],
+      ["le bouton Fermer", "{Tab}{Enter}"],
+    ])("rend le focus à son étoile quand on la ferme avec %s", async (_, keys) => {
+      // Arrange
+      const user = userEvent.setup();
+      render(<button type="button" data-star-id={STAR_10KM}>10 km, Accessible</button>);
+      renderPanel(TEN_KM);
+
+      // Act
+      await user.keyboard(keys);
+
+      // Assert
+      expect(screen.getByRole("button", { name: "10 km, Accessible" })).toHaveFocus();
+    });
+
+    it("laisse le focus où il est quand Échap ferme la fenêtre depuis ailleurs", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      render(<button type="button">Ailleurs</button>);
+      render(<button type="button" data-star-id={STAR_10KM}>10 km, Accessible</button>);
+      const { onClose } = renderPanel(TEN_KM);
+      screen.getByRole("button", { name: "Ailleurs" }).focus();
+
+      // Act
+      await user.keyboard("{Escape}");
+
+      // Assert
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(screen.getByRole("button", { name: "Ailleurs" })).toHaveFocus();
+    });
+
+    it("devient une région de la page quand elle s'ouvre dans la vue en liste", () => {
+      // Arrange
+      const statuses = computeStatuses(STARS);
+
+      // Act
+      render(
+        <StarPanel
+          inline
+          star={TEN_KM}
+          status="available"
+          domains={DOMAINS}
+          stars={STARS}
+          statuses={statuses}
+          onClose={vi.fn()}
+          onSelect={vi.fn()}
+          onToggleAchieved={vi.fn()}
+          onProgress={vi.fn()}
+          onEdit={vi.fn()}
+          onAddAfter={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+
+      // Assert
+      expect(screen.getByRole("region", { name: "Palier : 10 km" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   describe("validation selon le statut", () => {
@@ -199,7 +267,9 @@ describe("StarPanel", () => {
       await user.click(screen.getByRole("button", { name: "Mettre à jour" }));
 
       // Assert
-      expect(screen.getByText("Entre un nombre positif.")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Entre un nombre positif.");
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription("Entre un nombre positif.");
       expect(onProgress).not.toHaveBeenCalled();
     });
 
@@ -217,6 +287,8 @@ describe("StarPanel", () => {
 
       // Assert
       expect(screen.queryByText("Entre un nombre positif.")).not.toBeInTheDocument();
+      expect(field).toBeValid();
+      expect(field).not.toHaveAccessibleDescription();
       expect(onProgress).toHaveBeenCalledWith(0);
     });
 
