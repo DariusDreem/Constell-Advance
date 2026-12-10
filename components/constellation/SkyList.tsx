@@ -140,6 +140,7 @@ export function SkyList({
                                   {star.title}
                                 </span>
                               </span>
+                              {/* The space keeps « titre statut » apart in the text, as the name says it (WCAG 2.5.3). */}{" "}
                               <span className="shrink-0 text-xs text-white/70">{STATUS_LABEL[status]}</span>
                             </button>
                             <p id={detailsId} className="-mt-1 pl-10 text-xs leading-relaxed text-white/70">

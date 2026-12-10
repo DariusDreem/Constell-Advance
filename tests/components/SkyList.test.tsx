@@ -62,9 +62,9 @@ describe("SkyList", () => {
       expect(within(sport).getByRole("heading", { level: 3, name: "Sport" })).toBeInTheDocument();
       expect(within(sport).getByText("1 sur 3 paliers atteint")).toBeInTheDocument();
       expect(within(sport).getAllByRole("button", { expanded: false }).map((button) => button.textContent)).toEqual([
-        "5 kmAtteinte",
-        "10 kmAccessible",
-        "Semi-marathonVerrouillée",
+        "5 km Atteinte",
+        "10 km Accessible",
+        "Semi-marathon Verrouillée",
       ]);
     });
 
@@ -75,6 +75,8 @@ describe("SkyList", () => {
       // Assert
       const semi = screen.getByRole("button", { name: "Semi-marathon, Verrouillée" });
       expect(semi).toHaveAccessibleDescription("Palier majeur · après 10 km");
+      // The visible words are those of the name, in the same order (WCAG 2.5.3).
+      expect(semi).toHaveTextContent(/^Semi-marathon Verrouillée$/);
       expect(screen.getByRole("button", { name: "5 km, Atteinte" })).toHaveAccessibleDescription("Palier");
     });
 
