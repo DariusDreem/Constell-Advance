@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Star } from "../lib/constellation/types";
 import type { ConstellationData } from "../lib/data";
 import type { Session } from "../lib/services/session";
+import { captureSecurityLog } from "./helpers/security-log";
 
 /*
  * The routes are called like Next.js calls them, with the database replaced by
@@ -94,8 +95,12 @@ function request(
 const noParams = { params: Promise.resolve({}) };
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });
 
+let securityLog: ReturnType<typeof captureSecurityLog>;
+
 beforeEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllMocks();
+  securityLog = captureSecurityLog();
   sky.stars = [star(STAR, { achievedAt: "2026-02-01T00:00:00.000Z" }), star(OTHER, { prerequisiteIds: [STAR] })];
   session.requireUser.mockResolvedValue(signedIn);
   session.userFromToken.mockResolvedValue(signedIn);
@@ -378,6 +383,153 @@ describe("token endpoint", () => {
       noParams,
     );
     expect(await unknown.json()).toMatchObject({ error: "unsupported_grant_type" });
+  });
+});
+
+describe("security log", () => {
+  const expired: Session = {
+    ok: false,
+    kind: "unauthenticated",
+    error: "Ce jeton est invalide ou expiré.",
+  };
+
+  function tokenRequest(body: Record<string, string>) {
+    return tokenRoute.POST(
+      request("/api/v1/auth/token", {
+        method: "POST",
+        body,
+        headers: { "x-forwarded-for": "198.51.100.4" },
+      }),
+      noParams,
+    );
+  }
+
+  it("logs a request without a session, with the route and the client's address", async () => {
+    session.requireUser.mockResolvedValue(expired);
+    await starsRoute.GET(
+      request("/api/v1/stars?status=locked", { headers: { "x-forwarded-for": "198.51.100.4, 10.0.0.1" } }),
+      noParams,
+    );
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({
+        type: "security",
+        level: "warn",
+        event: "api.unauthenticated",
+        method: "GET",
+        path: "/api/v1/stars",
+        ip: "198.51.100.4",
+        reason: "no_session",
+      }),
+    ]);
+  });
+
+  it("logs a refused token without writing the token", async () => {
+    session.userFromToken.mockResolvedValue(expired);
+    await starsRoute.GET(
+      request("/api/v1/stars", { headers: { authorization: "Bearer stolen.jwt.value" } }),
+      noParams,
+    );
+    await starsRoute.GET(
+      request("/api/v1/stars", { headers: { authorization: "Basic dXNlcjpwYXNz" } }),
+      noParams,
+    );
+    expect(securityLog.events().map((entry) => entry.reason)).toEqual([
+      "invalid_token",
+      "malformed_authorization",
+    ]);
+    expect(securityLog.lines().join(" ")).not.toMatch(/stolen|dXNlcjpwYXNz/);
+  });
+
+  it("logs a write refused because it came from another site", async () => {
+    await starsRoute.POST(
+      request("/api/v1/stars", {
+        method: "POST",
+        body: { title: "x" },
+        headers: { origin: "https://evil.example" },
+      }),
+      noParams,
+    );
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({
+        event: "api.cross_site_refused",
+        method: "POST",
+        origin: "https://evil.example",
+      }),
+    ]);
+  });
+
+  it("logs nothing for a request that is let in", async () => {
+    await starsRoute.GET(request("/api/v1/stars"), noParams);
+    expect(securityLog.events()).toEqual([]);
+  });
+
+  it("logs the tokens issued, with the user but without the secrets", async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "access-secret",
+          refresh_token: "refresh-secret",
+          expires_in: 3600,
+          user: { id: "user-1", email: "a@example.com" },
+        },
+      },
+      error: null,
+    });
+    await tokenRequest({ grant_type: "password", username: "a@example.com", password: "secret-123" });
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({
+        level: "info",
+        event: "auth.token.issued",
+        grant: "password",
+        userId: "user-1",
+        ip: "198.51.100.4",
+      }),
+    ]);
+    expect(securityLog.lines().join(" ")).not.toMatch(/secret|a@example\.com/);
+  });
+
+  it("logs each refused token request with its reason", async () => {
+    auth.signInWithPassword.mockResolvedValueOnce({
+      data: { session: null },
+      error: { status: 400, code: "invalid_credentials" },
+    });
+    auth.signInWithPassword.mockResolvedValueOnce({
+      data: { session: null },
+      error: { status: 400, code: "email_not_confirmed" },
+    });
+    auth.refreshSession.mockResolvedValueOnce({ data: { session: null }, error: null });
+    const password = { grant_type: "password", username: "a@example.com", password: "wrong-pass" };
+
+    await tokenRequest(password);
+    await tokenRequest(password);
+    await tokenRequest({ grant_type: "refresh_token", refresh_token: "old" });
+    await tokenRequest({ grant_type: "client_credentials" });
+    await tokenRequest({ grant_type: "password" });
+
+    expect(securityLog.events().map(({ event, grant, reason }) => ({ event, grant, reason }))).toEqual([
+      { event: "auth.token.refused", grant: "password", reason: "invalid_credentials" },
+      { event: "auth.token.refused", grant: "password", reason: "email_not_confirmed" },
+      { event: "auth.token.refused", grant: "refresh_token", reason: "invalid_grant" },
+      { event: "auth.token.refused", grant: "client_credentials", reason: "unsupported_grant_type" },
+      { event: "auth.token.refused", grant: "password", reason: "invalid_request" },
+    ]);
+    expect(securityLog.lines().join(" ")).not.toMatch(/wrong-pass|a@example\.com/);
+  });
+
+  it("logs the attempts refused for being too many", async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: { status: 429, code: "over_request_rate_limit" },
+    });
+    const response = await tokenRequest({
+      grant_type: "password",
+      username: "a@example.com",
+      password: "secret-123",
+    });
+    expect(response.status).toBe(429);
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({ event: "auth.token.rate_limited", reason: "rate_limited" }),
+    ]);
   });
 });
 

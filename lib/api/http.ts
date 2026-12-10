@@ -67,7 +67,7 @@ export function failure(result: Failure): Response {
 export const MAX_BODY_BYTES = 64 * 1024;
 
 /** Reads at most `limit` bytes of the body; null when it is larger. */
-async function readText(request: Request, limit: number): Promise<string | null> {
+export async function readText(request: Request, limit: number): Promise<string | null> {
   if (Number(request.headers.get("content-length")) > limit) return null;
   if (!request.body) return "";
   const reader = request.body.getReader();
