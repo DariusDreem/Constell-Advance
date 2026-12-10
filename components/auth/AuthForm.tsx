@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Logo } from "@/components/Logo";
+import { AnimationToggle } from "@/components/motion/AnimationToggle";
 import { signIn, signUp } from "@/lib/actions/auth";
 import { NOT_CONFIGURED, type AuthState } from "@/lib/actions/types";
 
@@ -35,9 +36,12 @@ export function AuthForm({ mode, configured }: { mode: "login" | "register"; con
   return (
     <main className="grid min-h-dvh place-items-center overflow-y-auto p-4">
       <div className="glass flex w-full max-w-sm flex-col gap-6 rounded-2xl p-7">
-        <Link href="/" aria-label="Constellation, accueil" className="self-start">
-          <Logo />
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" aria-label="Constellation, accueil">
+            <Logo />
+          </Link>
+          <AnimationToggle />
+        </div>
         <h1 className="font-display text-2xl font-semibold text-white">{copy.title}</h1>
 
         {!configured && (

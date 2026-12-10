@@ -16,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { MinusIcon, PlusIcon, TargetIcon } from "@/components/icons";
-import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { useAnimationsStopped } from "@/components/motion/useAnimationsPaused";
 import { LAYOUT, polar, wedgePath } from "@/lib/constellation/layout";
 import {
   arrangeSky,
@@ -142,18 +142,18 @@ export function Constellation({
   const skyRef = useRef(sky);
   const [view, setView] = useState({ x: 0, y: 0, k: 1, ready: false });
   const [size, setSize] = useState({ width: 0, height: 0 });
-  // Read by the zoom callbacks; a ref, so that a change of setting does not
-  // rebuild the zoom behaviour.
-  const reducedMotion = usePrefersReducedMotion();
-  const reducedMotionRef = useRef(reducedMotion);
+  // Reduced motion or paused animations. Read by the zoom callbacks; a ref, so
+  // that a change of setting does not rebuild the zoom behaviour.
+  const still = useAnimationsStopped();
+  const stillRef = useRef(still);
 
   useEffect(() => {
     skyRef.current = sky;
   }, [sky]);
 
   useEffect(() => {
-    reducedMotionRef.current = reducedMotion;
-  }, [reducedMotion]);
+    stillRef.current = still;
+  }, [still]);
 
   /** Frames the given part of the sky in the available space. */
   const fitTo = useCallback((bounds: Bounds, animate: boolean) => {
@@ -169,8 +169,8 @@ export function Constellation({
     const target = zoomIdentity
       .translate(width / 2 - centreX * scale, height / 2 - centreY * scale)
       .scale(scale);
-    // With reduced motion the sky jumps to its new framing instead of gliding to it.
-    if (animate && !reducedMotionRef.current) {
+    // Without animations the sky jumps to its new framing instead of gliding to it.
+    if (animate && !stillRef.current) {
       select(svg).transition().duration(ZOOM_DURATION).call(behaviour.transform, target);
     } else {
       select(svg).call(behaviour.transform, target);
@@ -244,7 +244,7 @@ export function Constellation({
     const svg = svgRef.current;
     const behaviour = zoomRef.current;
     if (!svg || !behaviour) return;
-    if (reducedMotionRef.current) select(svg).call(behaviour.scaleBy, factor);
+    if (stillRef.current) select(svg).call(behaviour.scaleBy, factor);
     else select(svg).transition().duration(250).call(behaviour.scaleBy, factor);
   };
 

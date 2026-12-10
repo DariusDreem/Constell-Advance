@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { useAnimationsStopped } from "@/components/motion/useAnimationsPaused";
 
 const TAU = Math.PI * 2;
 const STAR_COUNT = 420;
@@ -23,12 +23,13 @@ const STILL_TWINKLE = 0.62;
 
 /**
  * Twinkling background stars, drawn on a full-screen canvas. When the visitor
- * asks for less motion, the same sky is drawn once, still, at its average
- * brightness, and redrawn only when the window is resized.
+ * asks their system for less motion, or pauses the animations, the same sky is
+ * drawn once, still, at its average brightness, and redrawn only when the
+ * window is resized.
  */
 export function Starfield() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const reducedMotion = usePrefersReducedMotion();
+  const still = useAnimationsStopped();
 
   useEffect(() => {
     const canvas = ref.current;
@@ -54,7 +55,7 @@ export function Starfield() {
       const seconds = time / 1000;
       context.clearRect(0, 0, width, height);
       for (const star of stars) {
-        const twinkle = reducedMotion
+        const twinkle = still
           ? STILL_TWINKLE
           : 0.62 + 0.38 * Math.sin(seconds * star.speed + star.phase);
         context.globalAlpha = star.base * twinkle;
@@ -73,7 +74,7 @@ export function Starfield() {
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       // Resizing clears the canvas: a still sky must be drawn again at once.
-      if (reducedMotion) paint(0);
+      if (still) paint(0);
     };
 
     const animate = (time: number) => {
@@ -83,12 +84,12 @@ export function Starfield() {
 
     resize();
     window.addEventListener("resize", resize);
-    if (!reducedMotion) frame = requestAnimationFrame(animate);
+    if (!still) frame = requestAnimationFrame(animate);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
     };
-  }, [reducedMotion]);
+  }, [still]);
 
   return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
 }

@@ -220,10 +220,12 @@ select.field option {
   transform: scale(1.25);
 }
 
-/* ---- Reduced motion ----
-   The visitor asked their system for less motion (WCAG 2.3.3, RGAA 13.8):
-   nothing moves on its own any more, movements become instant, fades stay.
-   tests/styles.test.ts checks that every animation of this file is listed here. */
+/* ---- Reduced motion and paused animations ----
+   The visitor asked their system for less motion (WCAG 2.3.3), or paused the
+   animations with the button of the page (WCAG 2.2.2, RGAA 13.8): nothing
+   moves on its own any more, movements become instant, fades stay. The two
+   blocks hold the same rules; tests/styles.test.ts checks that every
+   animation of this file is stopped in both. */
 @media (prefers-reduced-motion: reduce) {
   .halo-achieved,
   .thread,
@@ -237,6 +239,24 @@ select.field option {
     opacity: 0.3;
   }
   /* The panel and the hovered star still change, without sliding or growing. */
+  .sidebar,
+  .star-node .star-shape {
+    transition: none;
+  }
+}
+
+/* Set on <html> by components/motion/MotionProvider.tsx. */
+:root[data-animations="paused"] {
+  .halo-achieved,
+  .thread,
+  .spin-slow,
+  .disk-flow {
+    animation: none;
+  }
+  .halo-available {
+    animation: none;
+    opacity: 0.3;
+  }
   .sidebar,
   .star-node .star-shape {
     transition: none;

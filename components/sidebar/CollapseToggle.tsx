@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { useAnimationsStopped } from "@/components/motion/useAnimationsPaused";
 import { CIRCLE_PINCH, sparklePath } from "@/lib/constellation/shapes";
 
 const HOLE = sparklePath(5.6, CIRCLE_PINCH);
@@ -26,9 +26,10 @@ export function CollapseToggle({
     rotate: collapsed ? 200 : -18,
   };
   // MotionConfig already makes the rotation and the scale instant; the change
-  // of shape and colour must be instant too when the visitor asks for less motion.
-  const reducedMotion = usePrefersReducedMotion();
-  const transition = reducedMotion ? { duration: 0 } : { duration: 0.6, ease: EASE };
+  // of shape and colour must be instant too when the visitor asks for less
+  // motion or pauses the animations.
+  const still = useAnimationsStopped();
+  const transition = still ? { duration: 0 } : { duration: 0.6, ease: EASE };
 
   return (
     <button

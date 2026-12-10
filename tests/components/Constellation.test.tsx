@@ -275,6 +275,21 @@ describe("Constellation", () => {
       // Assert
       expect(view().k).toBeCloseTo(start * ZOOM_STEP, 4);
     });
+
+    it("zoome d'un coup quand le visiteur a mis les animations en pause", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:animations", "paused");
+      const user = userEvent.setup();
+      renderSky();
+      measure();
+      const start = view().k;
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Zoomer" }));
+
+      // Assert
+      expect(view().k).toBeCloseTo(start * ZOOM_STEP, 4);
+    });
   });
 
   describe("sélection", () => {

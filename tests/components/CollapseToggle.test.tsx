@@ -50,6 +50,19 @@ describe("CollapseToggle", () => {
     expect(shape()).toHaveAttribute("d", STAR);
   });
 
+  it("devient une étoile d'un coup quand le visiteur a mis les animations en pause", async () => {
+    // Arrange
+    window.localStorage.setItem("constellation:animations", "paused");
+    const { shape, collapse } = renderToggle();
+
+    // Act
+    collapse();
+    await animationFrames(2);
+
+    // Assert
+    expect(shape()).toHaveAttribute("d", STAR);
+  });
+
   it("se transforme progressivement en étoile sinon", async () => {
     // Arrange
     const { shape, collapse } = renderToggle();

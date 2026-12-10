@@ -7,6 +7,7 @@ import { Constellation, type ZoomRequest } from "@/components/constellation/Cons
 import { StarForm, type StarFormRequest } from "@/components/constellation/StarForm";
 import { StarPanel } from "@/components/constellation/StarPanel";
 import { CloseIcon, PlusIcon } from "@/components/icons";
+import { AnimationToggle } from "@/components/motion/AnimationToggle";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { arrangeDomains, deleteDomain, saveDomain } from "@/lib/actions/domains";
 import { deleteHub, placeHubs, resetHubPlacement, saveHub } from "@/lib/actions/hubs";
@@ -375,15 +376,18 @@ export function Workspace({
               </Link>
             </p>
           )}
-          <button
-            type="button"
-            disabled={domains.length === 0}
-            onClick={() => setForm({})}
-            className="btn btn-primary pointer-events-auto"
-          >
-            <PlusIcon width={14} height={14} />
-            Nouveau palier
-          </button>
+          <div className="pointer-events-auto flex items-center gap-2">
+            <AnimationToggle />
+            <button
+              type="button"
+              disabled={domains.length === 0}
+              onClick={() => setForm({})}
+              className="btn btn-primary"
+            >
+              <PlusIcon width={14} height={14} />
+              Nouveau palier
+            </button>
+          </div>
         </div>
 
         {domains.length === 0 && (
