@@ -26,6 +26,7 @@ prérequis sont atteints, comme dans un arbre de compétences.
   - [Exemple complet](#exemple-complet)
 - [Organisation du code](#organisation-du-code)
 - [Règles de placement](#règles-de-placement)
+- [Animations et mouvement réduit](#animations-et-mouvement-réduit)
 
 ## Lancer le site
 
@@ -354,6 +355,8 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   (`resources.ts`).
 - `app/api/v1/` : une route par ressource ; `app/api/docs/` : la documentation interactive.
 - `proxy.ts` : rafraîchit la session Supabase à chaque requête (le « middleware » de Next.js 16).
+- `components/motion/` : la préférence « réduire les animations » du visiteur
+  (`usePrefersReducedMotion`) et `MotionProvider`, qui l'applique à toutes les animations `motion`.
 - `tests/` : placement et états (`arrange`, `constellation`, `sky`), routes de l'API (`api`),
   accord entre le document OpenAPI et les routes (`openapi`), règles métier de `lib/services`
   (`services/`), avec une base Supabase simulée en mémoire qui applique la row level security
@@ -362,7 +365,8 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   Les composants React (`components/`, fichiers `*.test.tsx`) sont rendus dans un navigateur
   simulé (jsdom) avec Testing Library et pilotés comme un utilisateur, souris et clavier ; ce
   qui manque à jsdom (taille du ciel, canvas, capture du pointeur) est simulé dans
-  `helpers/browser.ts` et `setup/dom.ts`.
+  `helpers/browser.ts` et `setup/dom.ts`. `styles.test.ts` vérifie que chaque animation de la
+  feuille de style s'arrête quand le visiteur demande moins de mouvement.
 
 ## Règles de placement
 
@@ -383,3 +387,24 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
 - Une étoile liée à deux domaines **voisins** se place sur leur frontière.
 - Si les deux domaines ne sont **pas voisins**, l'étoile reste dans sa branche et un fil courbe en
   pointillés, qui passe par l'extérieur, la relie à son prérequis de l'autre branche.
+
+## Animations et mouvement réduit
+
+Le ciel s'anime : étoiles qui scintillent, halos qui respirent, fils qui défilent, zooms qui
+glissent. Quand le visiteur a demandé à son système de réduire les animations
+(`prefers-reduced-motion: reduce`, critère WCAG 2.3.3 et RGAA 13.8), le site suit ce réglage,
+y compris s'il change pendant la visite :
+
+| Ce qui bouge                                            | Avec le mouvement réduit                          | Où                                         |
+| ------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
+| Fond étoilé qui scintille                               | Ciel immobile, dessiné une fois                   | `components/cosmos/Starfield.tsx`          |
+| Zoom, recentrage, zoom sur un centre                    | Le nouveau cadrage apparaît d'un coup             | `components/constellation/Constellation.tsx` |
+| Halos, fils entre constellations, anneaux qui tournent  | Arrêtés                                           | `app/globals.css`                          |
+| Panneau qui se replie, étoile qui grossit au survol     | Changement instantané                             | `app/globals.css`                          |
+| Bouton trou noir ↔ étoile, fenêtre d'un palier, glisser-déposer des domaines | Mouvements instantanés (`MotionConfig reducedMotion="user"`) | `components/motion/MotionProvider.tsx`, `components/sidebar/CollapseToggle.tsx` |
+
+Les fondus (apparition du ciel, domaine mis en avant) sont conservés : ils ne déplacent rien.
+
+Pour essayer : Windows, Paramètres › Accessibilité › Effets visuels › Effets d'animation ;
+macOS, Réglages › Accessibilité › Affichage › Réduire les animations ; ou, dans les outils de
+développement de Chrome, Rendering › « Emulate CSS media feature prefers-reduced-motion ».
