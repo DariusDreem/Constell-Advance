@@ -141,6 +141,22 @@ select.field option {
   outline: none;
 }
 
+/* Secondary buttons of a row (edit, add): shown on hover or when the keyboard
+   is inside the row, always shown on screens without hover (touch). They stay
+   in the page: with display: none the keyboard could not reach them. */
+.reveal-on-hover {
+  opacity: 0;
+}
+.group:hover .reveal-on-hover,
+.group:focus-within .reveal-on-hover {
+  opacity: 1;
+}
+@media (hover: none) {
+  .reveal-on-hover {
+    opacity: 1;
+  }
+}
+
 /* Thin, discreet scrollbars inside panels. */
 .scroll-thin {
   scrollbar-width: thin;

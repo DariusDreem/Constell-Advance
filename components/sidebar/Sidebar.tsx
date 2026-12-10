@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { ArrangeIcon, PencilIcon, PlusIcon } from "@/components/icons";
 import { Logo, LogoMark } from "@/components/Logo";
-import { hubToken, placementsFromOrder, type DomainPlacement } from "@/lib/constellation/arrange";
+import { HUB_TOKEN, hubToken, placementsFromOrder, type DomainPlacement } from "@/lib/constellation/arrange";
 import { DOMAIN_COLORS } from "@/lib/constellation/palette";
 import { hubIdOf, MAIN_HUB_ID, MAIN_HUB_NAME } from "@/lib/constellation/sky";
 import type { AccountUser, Domain, Hub, Star } from "@/lib/constellation/types";
@@ -126,9 +126,28 @@ export function Sidebar({
     : (groups[0]?.domains.map((domain) => domain.id) ?? []);
   const arrangeFrom = (order: string[]) => placementsFromOrder(order);
 
+  /** Where a domain could move one step up or down, within its centre; null at the ends. */
+  const neighbourOrder = (domainId: string, step: -1 | 1): string[] | null => {
+    const from = tokens.indexOf(domainId);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= tokens.length || tokens[to].startsWith(HUB_TOKEN)) return null;
+    const order = [...tokens];
+    [order[from], order[to]] = [order[to], order[from]];
+    return order;
+  };
+
+  /** Reorders without dragging: shown at once in the sky, then saved. */
+  const moveTo = (order: string[]) => {
+    const placements = arrangeFrom(order);
+    onArrange(placements);
+    onArrangeCommit(placements);
+  };
+
   /** A domain row: draggable, or the domain's editor while it is being edited. */
   const renderDomainItem = (domain: Domain, group: Group) => {
     const isEditing = editing === domain.id;
+    const upOrder = isEditing ? neighbourOrder(domain.id, -1) : null;
+    const downOrder = isEditing ? neighbourOrder(domain.id, 1) : null;
     return (
       <Reorder.Item
         key={domain.id}
@@ -153,6 +172,9 @@ export function Sidebar({
                 onDeleteDomain(domain.id);
                 setEditing(null);
               }}
+              movable
+              onMoveUp={upOrder ? () => moveTo(upOrder) : undefined}
+              onMoveDown={downOrder ? () => moveTo(downOrder) : undefined}
             />
           </div>
         ) : (
@@ -166,7 +188,7 @@ export function Sidebar({
           >
             <DomainDot color={domain.color} />
             <span className="min-w-0 flex-1 truncate text-white/90">{domain.name}</span>
-            <span className="text-[11px] text-white/40 tabular-nums group-hover:hidden">
+            <span className="text-[11px] text-white/60 tabular-nums">
               {counts.get(domain.id)?.done ?? 0}/{counts.get(domain.id)?.total ?? 0}
             </span>
             <button
@@ -174,8 +196,8 @@ export function Sidebar({
               onClick={() => setEditing(domain.id)}
               onPointerDown={(event) => event.stopPropagation()}
               aria-label={`Modifier ${domain.name}`}
-              title="Modifier"
-              className="hidden h-5 w-5 place-items-center rounded-full text-white/60 group-hover:grid hover:text-white focus-visible:grid"
+              title="Modifier, ou changer d'ordre"
+              className="reveal-on-hover grid h-5 w-5 place-items-center rounded-full text-white/70 hover:text-white"
             >
               <PencilIcon width={13} height={13} />
             </button>
@@ -358,7 +380,7 @@ export function Sidebar({
                               {group.name}
                             </span>
                           </button>
-                          <span className="text-[11px] text-white/35 tabular-nums group-hover:hidden">
+                          <span className="text-[11px] text-white/60 tabular-nums">
                             {total.done}/{total.total}
                           </span>
                           <button
@@ -366,7 +388,7 @@ export function Sidebar({
                             onClick={() => setEditing(`new-domain:${group.id}`)}
                             aria-label={`Ajouter un domaine à ${group.name}`}
                             title="Ajouter un domaine"
-                            className="hidden h-5 w-5 place-items-center rounded-full text-white/60 group-hover:grid hover:text-white focus-visible:grid"
+                            className="reveal-on-hover grid h-5 w-5 place-items-center rounded-full text-white/70 hover:text-white"
                           >
                             <PlusIcon width={13} height={13} />
                           </button>
@@ -376,7 +398,7 @@ export function Sidebar({
                               onClick={() => setEditing(group.id)}
                               aria-label={`Modifier le centre ${group.name}`}
                               title="Renommer ou supprimer"
-                              className="hidden h-5 w-5 place-items-center rounded-full text-white/60 group-hover:grid hover:text-white focus-visible:grid"
+                              className="reveal-on-hover grid h-5 w-5 place-items-center rounded-full text-white/70 hover:text-white"
                             >
                               <PencilIcon width={13} height={13} />
                             </button>

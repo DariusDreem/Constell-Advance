@@ -537,6 +537,27 @@ describe("Workspace", () => {
   });
 
   describe("domaines", () => {
+    it("change l'ordre des domaines au clavier : le ciel suit, l'ordre est enregistré, le focus reste", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderWorkspace();
+      await user.click(screen.getByRole("button", { name: "Modifier Sport" }));
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Descendre le domaine" }));
+
+      // Assert
+      expect(server.arrangeDomains).toHaveBeenCalledWith([
+        { id: DOMAIN_CREATIF, hubId: null, position: 0 },
+        { id: DOMAIN_SPORT, hubId: null, position: 1 },
+      ]);
+      const navigation = screen.getByRole("navigation", { name: "Domaines" });
+      expect(within(navigation).getByRole("button", { name: "Modifier Créatif" })).toBeInTheDocument();
+      // Sport is now last: the focus moves to the button that still works.
+      expect(screen.getByRole("button", { name: "Descendre le domaine" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Monter le domaine" })).toHaveFocus();
+    });
+
     it("ajoute un domaine et l'enregistre", async () => {
       // Arrange
       const user = userEvent.setup();
