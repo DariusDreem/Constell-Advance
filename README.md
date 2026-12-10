@@ -27,6 +27,7 @@ prérequis sont atteints, comme dans un arbre de compétences.
 - [Organisation du code](#organisation-du-code)
 - [Règles de placement](#règles-de-placement)
 - [Animations et mouvement réduit](#animations-et-mouvement-réduit)
+- [Accessibilité](#accessibilité)
 
 ## Lancer le site
 
@@ -356,7 +357,14 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
 - `app/api/v1/` : une route par ressource ; `app/api/docs/` : la documentation interactive.
 - `proxy.ts` : rafraîchit la session Supabase à chaque requête (le « middleware » de Next.js 16).
 - `components/motion/` : la préférence « réduire les animations » du visiteur
-  (`usePrefersReducedMotion`) et `MotionProvider`, qui l'applique à toutes les animations `motion`.
+  (`usePrefersReducedMotion`), le bouton de pause (`AnimationToggle`, `useAnimationsPaused`) et
+  `MotionProvider`, qui applique l'un ou l'autre à toutes les animations `motion`.
+- `components/storedChoice.ts` : un choix du visiteur retenu dans le navigateur (pause des
+  animations, ciel ou liste), partagé entre les onglets.
+- `lib/constellation/describe.ts` : le ciel en mots, pour les lecteurs d'écran et la vue en
+  liste (`components/constellation/SkyList.tsx`).
+- `lib/constellation/palette.ts` : couleurs des domaines et opacités du ciel, dont le contraste
+  est vérifié par `tests/contrast.test.ts`.
 - `tests/` : placement et états (`arrange`, `constellation`, `sky`), routes de l'API (`api`),
   accord entre le document OpenAPI et les routes (`openapi`), règles métier de `lib/services`
   (`services/`), avec une base Supabase simulée en mémoire qui applique la row level security
@@ -366,7 +374,9 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   simulé (jsdom) avec Testing Library et pilotés comme un utilisateur, souris et clavier ; ce
   qui manque à jsdom (taille du ciel, canvas, capture du pointeur) est simulé dans
   `helpers/browser.ts` et `setup/dom.ts`. `styles.test.ts` vérifie que chaque animation de la
-  feuille de style s'arrête quand le visiteur demande moins de mouvement.
+  feuille de style s'arrête quand le visiteur demande moins de mouvement ou met en pause, et
+  que l'anneau de focus est bien défini ; `contrast.test.ts` calcule les contrastes des textes et
+  des formes sur le ciel.
 
 ## Règles de placement
 
@@ -375,14 +385,17 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   Les constellations se rangent automatiquement, sans se chevaucher ; un clic sur un centre
   (dans le ciel ou dans le panneau) zoome dessus. Supprimer un centre renvoie ses domaines
   autour du centre principal.
-- Un centre se déplace en faisant glisser son cœur dans le ciel. Dès le premier déplacement,
+- Un centre se déplace en faisant glisser son cœur dans le ciel, ou au clavier avec les flèches
+  une fois son cœur sélectionné avec Tab (la place est enregistrée au relâchement de la touche).
+  Dès le premier déplacement,
   toutes les constellations gardent leur place ; un nouveau centre s'ajoute à droite. Si deux
   constellations se chevauchent (déposée trop près, ou qui a grandi), la plus récente est
   poussée juste à côté. Le bouton « Ranger automatiquement » du panneau revient au rangement
   automatique.
 - Un prérequis rangé sous un autre centre est relié par un fil courbe entre les constellations.
 - Chaque domaine occupe un secteur ; le premier pointe vers le haut, les autres suivent dans le
-  sens horaire. L'ordre se change en faisant glisser les domaines dans le panneau.
+  sens horaire. L'ordre se change en faisant glisser les domaines dans le panneau, ou avec les
+  boutons « Monter le domaine » et « Descendre le domaine » de son formulaire (bouton crayon).
 - Une étoile est placée plus loin du centre que ses prérequis.
 - Une étoile liée à deux domaines **voisins** se place sur leur frontière.
 - Si les deux domaines ne sont **pas voisins**, l'étoile reste dans sa branche et un fil courbe en
@@ -405,10 +418,73 @@ change pendant la visite :
 
 Les fondus (apparition du ciel, domaine mis en avant) sont conservés : ils ne déplacent rien.
 
-Limite : le critère RGAA 13.8 (WCAG 2.2.2) demande que tout visiteur puisse arrêter un contenu
-qui bouge plus de 5 secondes. Un visiteur qui n'a pas activé ce réglage ne peut pas encore
-arrêter le scintillement depuis la page : il faudrait un bouton « Mettre en pause les animations ».
+Le critère RGAA 13.8 (WCAG 2.2.2) demande aussi que tout visiteur puisse arrêter un contenu qui
+bouge plus de 5 secondes, sans passer par les réglages de son système. Le bouton rond
+« Mettre les animations en pause » (icône pause, en haut à droite du ciel et sur les pages de
+connexion) produit le même effet que le réglage système ; un second clic relance les
+animations. Le choix est retenu dans le navigateur (`localStorage`, clé
+`constellation:animations`) et vaut pour tous les onglets ouverts. En pause, l'attribut
+`data-animations="paused"` de `<html>` arrête les animations CSS, et `MotionProvider` passe
+`motion` en `reducedMotion="always"`.
+
+Limite : un élément `motion` déjà affiché garde son comportement jusqu'à son prochain affichage
+(la bibliothèque lit le réglage à l'apparition de chaque élément) ; cela ne concerne que des
+mouvements déclenchés par le visiteur, jamais une animation continue.
 
 Pour essayer : Windows, Paramètres › Accessibilité › Effets visuels › Effets d'animation ;
 macOS, Réglages › Accessibilité › Affichage › Réduire les animations ; ou, dans les outils de
 développement de Chrome, Rendering › « Emulate CSS media feature prefers-reduced-motion ».
+
+## Accessibilité
+
+Le site vise le RGAA 4.1.2 (niveau AA du WCAG 2.2). Ce qui est en place, et où :
+
+**Clavier**
+
+- Deux liens d'évitement apparaissent à la première pression sur Tab : « Aller au contenu »
+  (`app/layout.tsx`, vers `<main id="contenu">`) et, sur le ciel, « Aller à la liste des
+  paliers », qui ouvre la vue en liste et place le focus sur son titre (`components/Workspace.tsx`).
+- Tout contrôle atteint au clavier porte un anneau violet clair (`#c4b5fd`, 8,5:1 sur le ciel,
+  règle `:focus-visible` de `app/globals.css`). Les étoiles et les centres du ciel dessinent
+  leur propre cercle (`.focus-ring`), qui prend la couleur système en mode contraste élevé.
+- Chaque action à la souris a son équivalent clavier : ouvrir un palier (Entrée), déplacer un
+  centre (flèches), changer l'ordre des domaines (« Monter » / « Descendre »), et les boutons
+  « Modifier » des lignes du panneau, visibles au survol comme au focus.
+- Les fenêtres gardent le focus : le formulaire d'un palier retient Tab en son sein
+  (`components/useModalFocus.ts`) ; la fenêtre d'un palier prend le focus à l'ouverture ; à la
+  fermeture (Échap, « Fermer », « Annuler »), le focus revient au bouton ou à l'étoile d'origine.
+
+**Lecteurs d'écran**
+
+- Vue en liste (bouton « Liste » en haut du ciel, choix retenu dans le navigateur) : les mêmes
+  informations que le dessin, sous forme de titres (centre, domaine) et de boutons (paliers),
+  avec le statut dans le nom et le détail (importance, objectif chiffré, prérequis) en
+  description. C'est la version accessible du ciel, pour ce que le dessin ne dit qu'avec des
+  formes, des couleurs ou des lignes.
+- Dans le ciel, chaque étoile est un bouton nommé « titre, statut » et décrit par le même
+  détail (`<desc>` SVG) ; le ciel lui-même est décrit par son mode d'emploi au clavier.
+- Après chaque modification d'un palier, une région `role="status"` annonce ce que les couleurs
+  montrent : « « 10 km » atteint. 1 palier débloqué : Semi-marathon. »
+  (`describeChange` dans `lib/constellation/describe.ts`). Les erreurs sont des `role="alert"`.
+- Les formulaires nomment chaque champ par son étiquette, et les groupes (importance,
+  prérequis) par leur légende (`<fieldset>`) ; les consignes et erreurs sont reliées au champ
+  par `aria-describedby`.
+
+**Contrastes**
+
+`tests/contrast.test.ts` calcule, à l'endroit le plus clair du ciel, le contraste de chaque
+texte et de chaque forme porteuse d'information : 4,5:1 pour les textes (WCAG 1.4.3), 3:1 pour
+les bords de champs, l'anneau de focus et les étoiles (WCAG 1.4.11). Il lit les constantes de
+`lib/constellation/palette.ts`, les règles de `app/globals.css` et les classes `text-white/NN`
+des composants : un texte trop pâle ajouté plus tard fait échouer la CI. Les choix désactivés
+en sont exemptés, comme le permet le WCAG.
+
+**Limites connues**
+
+- Quand un domaine est mis en avant (survol dans le panneau), les autres sont estompés sous le
+  seuil de contraste, le temps du survol ; la vue en liste donne ces informations en contraste
+  conforme.
+- Les lignes entre paliers sont discrètes ; ce qu'elles montrent (les prérequis) est dit dans
+  la description de chaque étoile et dans la vue en liste.
+- Ces vérifications sont automatiques. L'audit RGAA complet, avec lecteur d'écran (NVDA) et
+  zoom à 200 %, reste à faire.

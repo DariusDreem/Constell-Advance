@@ -11,6 +11,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Tests des Server Actions (`lib/actions`), de la lecture du ciel (`lib/data.ts`), des formats, des schémas de validation et du ciel de démonstration ; seuil de couverture des lignes relevé de 48 à 52 %.
 - Tests des composants React (formulaires d'authentification, de palier, de domaine et de centre, fenêtre d'un palier, panneau latéral, ciel, fond étoilé, écran complet) avec Testing Library dans jsdom, à la souris et au clavier ; seuil de couverture des lignes relevé de 52 à 80 %.
 - Respect du réglage « réduire les animations » du système (`prefers-reduced-motion`) : fond étoilé immobile, zooms instantanés, animations CSS arrêtées, mouvements `motion` instantanés ; le réglage est suivi en direct.
+- Accessibilité : bouton « Mettre les animations en pause » retenu dans le navigateur, vue en liste du ciel pour les lecteurs d'écran, liens d'évitement, annonce de chaque modification d'un palier, déplacement des centres aux flèches et réordonnancement des domaines sans glisser-déposer, test automatique des contrastes.
+
+### Corrigé
+
+- Accessibilité au clavier et aux lecteurs d'écran : anneau de focus visible partout, focus retenu dans le formulaire d'un palier et rendu à l'élément d'origine, boutons du panneau atteignables au clavier, choix « Importance » et prérequis nommés, consigne du mot de passe et erreur de progression reliées à leur champ, textes pâles et bords de champs portés aux seuils de contraste.
 
 ## [1.0.0] - 2026-12-09
 
