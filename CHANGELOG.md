@@ -9,6 +9,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 - Tests des règles métier de `lib/services` (paliers, domaines, centres, session, écritures, erreurs) avec une base Supabase simulée en mémoire ; seuil de couverture des lignes relevé de 40 à 48 %.
 - Tests des Server Actions (`lib/actions`), de la lecture du ciel (`lib/data.ts`), des formats, des schémas de validation et du ciel de démonstration ; seuil de couverture des lignes relevé de 48 à 52 %.
+- Tests des composants React (formulaires d'authentification, de palier, de domaine et de centre, fenêtre d'un palier, panneau latéral, ciel, fond étoilé, écran complet) avec Testing Library dans jsdom, à la souris et au clavier ; seuil de couverture des lignes relevé de 52 à 80 %.
 
 ## [1.0.0] - 2026-12-09
 
