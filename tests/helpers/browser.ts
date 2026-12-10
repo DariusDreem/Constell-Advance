@@ -3,6 +3,9 @@
  * can drive. Installed for every component test by tests/setup/dom.ts.
  */
 
+/** Size given to each element by the fake ResizeObserver: jsdom does no layout. */
+const layoutSize = new WeakMap<Element, { width: number; height: number }>();
+
 /** ResizeObserver: the sky measures its space with it. Tests decide the size. */
 export class FakeResizeObserver {
   static readonly instances = new Set<FakeResizeObserver>();
@@ -27,6 +30,7 @@ export class FakeResizeObserver {
 
   /** Reports a new size for every observed element. */
   resize(width: number, height: number): void {
+    for (const target of this.targets) layoutSize.set(target, { width, height });
     const entries = [...this.targets].map(
       (target) => ({ target, contentRect: { width, height } }) as unknown as ResizeObserverEntry,
     );
@@ -52,4 +56,27 @@ export function installMatchMedia(matching: (query: string) => boolean = () => f
       removeEventListener: () => {},
       dispatchEvent: () => false,
     }) as MediaQueryList;
+}
+
+/**
+ * The width and height of an <svg> (SVGAnimatedLength), which d3-zoom reads to
+ * know the visible area. jsdom lacks them: they return the size last given by
+ * the fake ResizeObserver, 0 before that.
+ */
+export function installSvgSize(): void {
+  for (const dimension of ["width", "height"] as const) {
+    Object.defineProperty(SVGSVGElement.prototype, dimension, {
+      configurable: true,
+      get(this: SVGSVGElement) {
+        return { baseVal: { value: layoutSize.get(this)?.[dimension] ?? 0 } };
+      },
+    });
+  }
+}
+
+/** Pointer capture (used to drag a centre of the sky): jsdom lacks it, it has no effect here. */
+export function installPointerCapture(): void {
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.hasPointerCapture ??= () => false;
 }

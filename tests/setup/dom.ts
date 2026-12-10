@@ -1,7 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
-import { FakeResizeObserver, installMatchMedia } from "../helpers/browser";
+import {
+  FakeResizeObserver,
+  installMatchMedia,
+  installPointerCapture,
+  installSvgSize,
+} from "../helpers/browser";
 
 /*
  * Runs before every component test (*.test.tsx, jsdom environment):
@@ -10,6 +15,8 @@ import { FakeResizeObserver, installMatchMedia } from "../helpers/browser";
  */
 
 globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
+installSvgSize();
+installPointerCapture();
 
 beforeEach(() => {
   installMatchMedia();
