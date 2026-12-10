@@ -184,7 +184,7 @@ export function StarPanel({
                   Annuler la validation
                 </button>
               ) : (
-                <p className="text-xs leading-relaxed text-white/45">
+                <p className="text-xs leading-relaxed text-white/60">
                   Pour annuler ce palier, annule d&apos;abord :{" "}
                   {achievedDependents.map((other) => other.title).join(", ")}.
                 </p>
@@ -234,7 +234,7 @@ export function StarPanel({
             onClick={() => setConfirming(true)}
             aria-label="Supprimer ce palier"
             title="Supprimer"
-            className="ml-auto grid h-8 w-8 place-items-center rounded-full text-white/45 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
+            className="ml-auto grid h-8 w-8 place-items-center rounded-full text-white/60 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
           >
             <TrashIcon />
           </button>
@@ -250,7 +250,7 @@ function StatusBadge({ status }: { status: StarStatus }) {
       ? "bg-white text-[#0b0618] shadow-[0_0_14px_rgb(255_255_255/0.4)]"
       : status === "available"
         ? "border border-white/35 text-white"
-        : "border border-white/12 text-white/50";
+        : "border border-white/12 text-white/60";
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${style}`}>
       {status === "locked" && <LockIcon width={12} height={12} />}
@@ -286,7 +286,7 @@ function StarList({
 }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="text-[11px] font-medium tracking-[0.18em] text-white/40 uppercase">{title}</h3>
+      <h3 className="text-[11px] font-medium tracking-[0.18em] text-white/60 uppercase">{title}</h3>
       <ul className="flex flex-col gap-0.5">
         {stars.map((star) => {
           const status = statuses.get(star.id) ?? "locked";
@@ -308,10 +308,10 @@ function StarList({
                         : { background: "#716d8a" }
                   }
                 />
-                <span className={status === "locked" ? "truncate text-white/50" : "truncate text-white/90"}>
+                <span className={status === "locked" ? "truncate text-white/60" : "truncate text-white/90"}>
                   {star.title}
                 </span>
-                <span className="ml-auto text-[11px] whitespace-nowrap text-white/35">
+                <span className="ml-auto text-[11px] whitespace-nowrap text-white/60">
                   {STATUS_LABEL[status]}
                 </span>
               </button>

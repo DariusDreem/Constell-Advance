@@ -92,7 +92,7 @@ export function DomainEditor({
       />
       {hubOptions.length > 1 && (
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-white/50">Centre</span>
+          <span className="text-[11px] text-white/60">Centre</span>
           <select
             className="field py-1.5"
             value={hubKey}
@@ -168,7 +168,7 @@ export function DomainEditor({
               onClick={() => setConfirming(true)}
               aria-label="Supprimer le domaine"
               title="Supprimer le domaine"
-              className="ml-auto grid h-7 w-7 place-items-center rounded-full text-white/45 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
+              className="ml-auto grid h-7 w-7 place-items-center rounded-full text-white/60 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
             >
               <TrashIcon width={14} height={14} />
             </button>
