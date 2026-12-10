@@ -47,21 +47,21 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
 }
 
+/* Border at 3.5:1 on a panel (WCAG 1.4.11), placeholder at 6.7:1 on the field. */
 .field {
   width: 100%;
   border-radius: 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.38);
   background: rgb(255 255 255 / 0.05);
   padding: 0.5rem 0.7rem;
   font-size: 0.875rem;
   color: #fff;
-  outline: none;
   transition:
     border-color 0.2s,
     background 0.2s;
 }
 .field::placeholder {
-  color: rgb(255 255 255 / 0.32);
+  color: rgb(255 255 255 / 0.6);
 }
 .field:focus {
   border-color: rgb(196 165 255 / 0.7);
@@ -114,6 +114,73 @@ select.field option {
 }
 .btn-danger:not(:disabled):hover {
   background: rgb(251 113 133 / 0.14);
+}
+
+/* ---- Keyboard access ---- */
+
+/* Skip links: hidden above the page until they receive the focus (RGAA 12.7). */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0b0618;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* One visible ring for every control reached with the keyboard (WCAG 2.4.7,
+   RGAA 10.7): light violet, 8.5:1 on the sky. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
+}
+
+/* The stars and centres of the sky (SVG groups) draw their own ring, a circle
+   around them, instead of a box around everything they contain. */
+.star-node,
+.hub-handle {
+  outline: none;
+}
+.focus-ring {
+  opacity: 0;
+  pointer-events: none;
+}
+:focus-visible > .focus-ring {
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  .focus-ring {
+    stroke: Highlight;
+  }
+}
+
+/* Areas reached by a skip link take the focus without a ring around them. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* Secondary buttons of a row (edit, add): shown on hover or when the keyboard
+   is inside the row, always shown on screens without hover (touch). They stay
+   in the page: with display: none the keyboard could not reach them. */
+.reveal-on-hover {
+  opacity: 0;
+}
+.group:hover .reveal-on-hover,
+.group:focus-within .reveal-on-hover {
+  opacity: 1;
+}
+@media (hover: none) {
+  .reveal-on-hover {
+    opacity: 1;
+  }
 }
 
 /* Thin, discreet scrollbars inside panels. */
@@ -208,7 +275,6 @@ select.field option {
 
 .star-node {
   cursor: pointer;
-  outline: none;
 }
 .star-node .star-shape {
   transform-box: fill-box;
@@ -220,10 +286,12 @@ select.field option {
   transform: scale(1.25);
 }
 
-/* ---- Reduced motion ----
-   The visitor asked their system for less motion (WCAG 2.3.3, RGAA 13.8):
-   nothing moves on its own any more, movements become instant, fades stay.
-   tests/styles.test.ts checks that every animation of this file is listed here. */
+/* ---- Reduced motion and paused animations ----
+   The visitor asked their system for less motion (WCAG 2.3.3), or paused the
+   animations with the button of the page (WCAG 2.2.2, RGAA 13.8): nothing
+   moves on its own any more, movements become instant, fades stay. The two
+   blocks hold the same rules; tests/styles.test.ts checks that every
+   animation of this file is stopped in both. */
 @media (prefers-reduced-motion: reduce) {
   .halo-achieved,
   .thread,
@@ -237,6 +305,24 @@ select.field option {
     opacity: 0.3;
   }
   /* The panel and the hovered star still change, without sliding or growing. */
+  .sidebar,
+  .star-node .star-shape {
+    transition: none;
+  }
+}
+
+/* Set on <html> by components/motion/MotionProvider.tsx. */
+:root[data-animations="paused"] {
+  .halo-achieved,
+  .thread,
+  .spin-slow,
+  .disk-flow {
+    animation: none;
+  }
+  .halo-available {
+    animation: none;
+    opacity: 0.3;
+  }
   .sidebar,
   .star-node .star-shape {
     transition: none;

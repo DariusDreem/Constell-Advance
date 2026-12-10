@@ -41,8 +41,8 @@ describe("DomainEditor", () => {
     const group = screen.getByRole("radiogroup", { name: "Couleur du domaine" });
     expect(group).toBeInTheDocument();
     expect(screen.getAllByRole("radio")).toHaveLength(DOMAIN_COLORS.length);
-    expect(screen.getByRole("radio", { name: `Couleur ${CIEL}` })).toBeChecked();
-    expect(screen.getByRole("radio", { name: `Couleur ${VIOLET}` })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Couleur bleu ciel" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Couleur lavande" })).not.toBeChecked();
   });
 
   it("enregistre le nom sans espaces autour et la couleur choisie", async () => {
@@ -52,11 +52,11 @@ describe("DomainEditor", () => {
 
     // Act
     await user.keyboard("  Créatif  ");
-    await user.click(screen.getByRole("radio", { name: `Couleur ${AMBRE}` }));
+    await user.click(screen.getByRole("radio", { name: "Couleur ambre" }));
     await user.click(screen.getByRole("button", { name: "OK" }));
 
     // Assert
-    expect(screen.getByRole("radio", { name: `Couleur ${AMBRE}` })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Couleur ambre" })).toBeChecked();
     expect(onSave).toHaveBeenCalledWith({ name: "Créatif", color: AMBRE, hubKey: "" });
   });
 
@@ -102,7 +102,7 @@ describe("DomainEditor", () => {
     const { onCancel, onSave } = renderEditor({ initialName: "Sport" });
 
     // Act
-    await user.click(screen.getByRole("radio", { name: `Couleur ${CIEL}` }));
+    await user.click(screen.getByRole("radio", { name: "Couleur bleu ciel" }));
     await user.keyboard("{Escape}");
 
     // Assert
@@ -148,5 +148,58 @@ describe("DomainEditor", () => {
 
     // Assert
     expect(screen.queryByRole("button", { name: "Supprimer le domaine" })).not.toBeInTheDocument();
+  });
+
+  it("nomme les couleurs en français plutôt que par leur code", () => {
+    // Act
+    renderEditor();
+
+    // Assert
+    expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual([
+      "Couleur lavande",
+      "Couleur bleu ciel",
+      "Couleur ambre",
+      "Couleur rose",
+      "Couleur menthe",
+      "Couleur pêche",
+      "Couleur orchidée",
+      "Couleur bleuet",
+    ]);
+  });
+
+  describe("ordre, sans glisser-déposer", () => {
+    it("ne propose pas de changer l'ordre lors d'une création", () => {
+      // Act
+      renderEditor();
+
+      // Assert
+      expect(screen.queryByRole("button", { name: "Monter le domaine" })).not.toBeInTheDocument();
+    });
+
+    it("monte ou descend le domaine d'un clic ou au clavier", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const onMoveUp = vi.fn();
+      const onMoveDown = vi.fn();
+      renderEditor({ initialName: "Créatif", movable: true, onMoveUp, onMoveDown });
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Monter le domaine" }));
+      screen.getByRole("button", { name: "Descendre le domaine" }).focus();
+      await user.keyboard("{Enter}");
+
+      // Assert
+      expect(onMoveUp).toHaveBeenCalledOnce();
+      expect(onMoveDown).toHaveBeenCalledOnce();
+    });
+
+    it("désactive le bouton du côté où le domaine ne peut plus aller", () => {
+      // Act
+      renderEditor({ initialName: "Sport", movable: true, onMoveDown: vi.fn() });
+
+      // Assert
+      expect(screen.getByRole("button", { name: "Monter le domaine" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Descendre le domaine" })).toBeEnabled();
+    });
   });
 });

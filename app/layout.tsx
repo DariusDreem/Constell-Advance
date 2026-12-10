@@ -23,6 +23,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${geistSans.variable} ${display.variable} h-full antialiased`}>
       <body className="h-full">
+        {/* First stop of the keyboard on every page (RGAA 12.7): each page puts
+            id="contenu" on its <main>. */}
+        <a href="#contenu" className="skip-link">
+          Aller au contenu
+        </a>
         <div aria-hidden className="cosmos">
           <Starfield />
         </div>

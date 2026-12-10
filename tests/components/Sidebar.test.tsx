@@ -143,6 +143,63 @@ describe("Sidebar", () => {
       expect(screen.getByRole("button", { name: "Modifier Créatif" })).toBeInTheDocument();
     });
 
+    it("atteint au clavier le bouton Modifier de chaque domaine", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderSidebar();
+      const edits = [
+        screen.getByRole("button", { name: "Modifier Sport" }),
+        screen.getByRole("button", { name: "Modifier Créatif" }),
+      ];
+
+      // Act: Tab until the focus reaches them, as a keyboard user would.
+      const reached: HTMLElement[] = [];
+      for (let step = 0; step < 15 && reached.length < edits.length; step++) {
+        await user.tab();
+        if (edits.includes(document.activeElement as HTMLElement)) reached.push(document.activeElement as HTMLElement);
+      }
+
+      // Assert: shown on hover or focus, never removed from the page.
+      expect(reached).toEqual(edits);
+      for (const button of edits) {
+        expect(button).toHaveClass("reveal-on-hover");
+        expect(button).not.toHaveClass("hidden");
+      }
+    });
+
+    it("change l'ordre d'un domaine sans le faire glisser", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const { onArrange, onArrangeCommit } = renderSidebar();
+      await user.click(screen.getByRole("button", { name: "Modifier Créatif" }));
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Monter le domaine" }));
+
+      // Assert: shown in the sky and saved at once.
+      const placements = [
+        { id: DOMAIN_CREATIF, hubId: null, position: 0 },
+        { id: DOMAIN_SPORT, hubId: null, position: 1 },
+      ];
+      expect(onArrange).toHaveBeenCalledWith(placements);
+      expect(onArrangeCommit).toHaveBeenCalledWith(placements);
+      expect(screen.getByRole("button", { name: "Descendre le domaine" })).toBeDisabled();
+    });
+
+    it("garde chaque domaine dans son centre : il en change par le choix du centre", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderSidebar(withHub());
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Modifier Créatif" }));
+
+      // Assert: alone in « Vie pro », it can move neither up nor down.
+      expect(screen.getByRole("button", { name: "Monter le domaine" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Descendre le domaine" })).toBeDisabled();
+      expect(screen.getByRole("combobox", { name: "Centre" })).toBeInTheDocument();
+    });
+
     it("referme l'éditeur avec Échap sans rien enregistrer", async () => {
       // Arrange
       const user = userEvent.setup();

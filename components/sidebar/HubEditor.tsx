@@ -57,7 +57,7 @@ export function HubEditor({ initialName = "", onSave, onCancel, onDelete }: HubE
               onClick={() => setConfirming(true)}
               aria-label="Supprimer le centre"
               title="Supprimer le centre"
-              className="ml-auto grid h-7 w-7 place-items-center rounded-full text-white/45 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
+              className="ml-auto grid h-7 w-7 place-items-center rounded-full text-white/60 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
             >
               <TrashIcon width={14} height={14} />
             </button>

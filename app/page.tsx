@@ -19,10 +19,10 @@ async function Sky() {
 
 function SkyLoading() {
   return (
-    <div className="grid h-dvh place-items-center">
-      <p className="font-display text-sm tracking-[0.3em] text-white/40 uppercase">
+    <main id="contenu" tabIndex={-1} className="grid h-dvh place-items-center">
+      <p role="status" className="font-display text-sm tracking-[0.3em] text-white/60 uppercase">
         Le ciel se lève…
       </p>
-    </div>
+    </main>
   );
 }

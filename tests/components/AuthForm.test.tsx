@@ -21,8 +21,7 @@ const NOTHING: AuthState = { error: null, notice: null };
 async function fillAndSubmit(email: string, password: string, submit: string) {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("Email"), email);
-  // In sign-up mode the label also holds the length hint, hence the pattern.
-  await user.type(screen.getByLabelText(/^Mot de passe/), password);
+  await user.type(screen.getByLabelText("Mot de passe"), password);
   await user.click(screen.getByRole("button", { name: submit }));
   return user;
 }
@@ -45,6 +44,26 @@ describe("AuthForm", () => {
       expect(screen.getByLabelText("Mot de passe")).toHaveAttribute("autoComplete", "current-password");
       expect(screen.getByRole("link", { name: "Inscription" })).toHaveAttribute("href", "/register");
       expect(screen.getByRole("link", { name: "Constellation, accueil" })).toHaveAttribute("href", "/");
+    });
+
+    it("place le formulaire dans la zone principale, où mène le lien « Aller au contenu »", () => {
+      // Act
+      render(<AuthForm mode="login" configured />);
+
+      // Assert
+      expect(screen.getByRole("main")).toHaveAttribute("id", "contenu");
+      expect(screen.getByRole("main")).toHaveAttribute("tabindex", "-1");
+    });
+
+    it("propose de mettre les animations du fond en pause", () => {
+      // Act
+      render(<AuthForm mode="login" configured />);
+
+      // Assert
+      expect(screen.getByRole("button", { name: "Mettre les animations en pause" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
     });
 
     it("envoie l'email et le mot de passe saisis à l'action signIn", async () => {
@@ -102,9 +121,9 @@ describe("AuthForm", () => {
 
       // Assert
       expect(screen.getByRole("heading", { level: 1, name: "Crée ton ciel" })).toBeInTheDocument();
-      // The hint sits inside the label, so screen readers read it with the field name.
-      const password = screen.getByLabelText(/^Mot de passe/);
-      expect(password).toHaveAccessibleName("Mot de passe 8 caractères minimum.");
+      // The length rule is read after the field's name, as its description.
+      const password = screen.getByLabelText("Mot de passe");
+      expect(password).toHaveAccessibleDescription("8 caractères minimum.");
       expect(password).toHaveAttribute("minLength", "8");
       expect(password).toHaveAttribute("autoComplete", "new-password");
       expect(screen.getByRole("link", { name: "Connexion" })).toHaveAttribute("href", "/login");

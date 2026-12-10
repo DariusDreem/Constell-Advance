@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -16,8 +17,10 @@ import {
   type ReactNode,
 } from "react";
 import { MinusIcon, PlusIcon, TargetIcon } from "@/components/icons";
-import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { useAnimationsStopped } from "@/components/motion/useAnimationsPaused";
+import { describeStar } from "@/lib/constellation/describe";
 import { LAYOUT, polar, wedgePath } from "@/lib/constellation/layout";
+import { SECTOR_LABEL_OPACITY } from "@/lib/constellation/palette";
 import {
   arrangeSky,
   domainAtSkyPoint,
@@ -71,6 +74,19 @@ interface HubDrag {
   moved: boolean;
 }
 
+/** The pointer id given to a move made with the arrow keys. */
+const KEYBOARD = -1;
+
+/** How far one arrow key press moves a centre, in screen pixels. */
+const KEY_STEP = 40;
+
+const ARROWS: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+
 /** Below this many screen pixels, a press on a centre is a click (zoom), not a drag. */
 const DRAG_THRESHOLD = 4;
 
@@ -96,7 +112,7 @@ const boundsOfHub = (hub: SkyHub): Bounds => ({
  * and its stars placed by `computeLayout`, arranged by `arrangeSky`. Wheel to
  * zoom, drag to move, hover a sector to focus it, double-click inside one to
  * add a milestone there, click a centre to zoom on its constellation, drag a
- * centre to move its constellation.
+ * centre (or move it with the arrow keys) to move its constellation.
  */
 export function Constellation({
   hubs,
@@ -125,6 +141,8 @@ export function Constellation({
     () => arrangeSky(hubLayouts, hubDrag?.preview ?? fixed),
     [hubLayouts, fixed, hubDrag],
   );
+  /** Saves where every centre ended up (pushed-aside neighbours included). */
+  const placeAll = () => onPlaceHubs?.(sky.hubs.map((other) => ({ hubId: other.id, x: other.x, y: other.y })));
   const starOf = useMemo(() => new Map(stars.map((star) => [star.id, star])), [stars]);
   const domainOf = useMemo(() => new Map(domains.map((domain) => [domain.id, domain])), [domains]);
   // Sector tints are drawn relative to their own centre, out to its outer ring.
@@ -136,24 +154,25 @@ export function Constellation({
     return map;
   }, [sky]);
 
+  const instructionsId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const sizeRef = useRef({ width: 0, height: 0 });
   const skyRef = useRef(sky);
   const [view, setView] = useState({ x: 0, y: 0, k: 1, ready: false });
   const [size, setSize] = useState({ width: 0, height: 0 });
-  // Read by the zoom callbacks; a ref, so that a change of setting does not
-  // rebuild the zoom behaviour.
-  const reducedMotion = usePrefersReducedMotion();
-  const reducedMotionRef = useRef(reducedMotion);
+  // Reduced motion or paused animations. Read by the zoom callbacks; a ref, so
+  // that a change of setting does not rebuild the zoom behaviour.
+  const still = useAnimationsStopped();
+  const stillRef = useRef(still);
 
   useEffect(() => {
     skyRef.current = sky;
   }, [sky]);
 
   useEffect(() => {
-    reducedMotionRef.current = reducedMotion;
-  }, [reducedMotion]);
+    stillRef.current = still;
+  }, [still]);
 
   /** Frames the given part of the sky in the available space. */
   const fitTo = useCallback((bounds: Bounds, animate: boolean) => {
@@ -169,8 +188,8 @@ export function Constellation({
     const target = zoomIdentity
       .translate(width / 2 - centreX * scale, height / 2 - centreY * scale)
       .scale(scale);
-    // With reduced motion the sky jumps to its new framing instead of gliding to it.
-    if (animate && !reducedMotionRef.current) {
+    // Without animations the sky jumps to its new framing instead of gliding to it.
+    if (animate && !stillRef.current) {
       select(svg).transition().duration(ZOOM_DURATION).call(behaviour.transform, target);
     } else {
       select(svg).call(behaviour.transform, target);
@@ -244,7 +263,7 @@ export function Constellation({
     const svg = svgRef.current;
     const behaviour = zoomRef.current;
     if (!svg || !behaviour) return;
-    if (reducedMotionRef.current) select(svg).call(behaviour.scaleBy, factor);
+    if (stillRef.current) select(svg).call(behaviour.scaleBy, factor);
     else select(svg).transition().duration(250).call(behaviour.scaleBy, factor);
   };
 
@@ -319,6 +338,7 @@ export function Constellation({
         ref={svgRef}
         role="group"
         aria-label="Constellations de tes paliers"
+        aria-describedby={instructionsId}
         className="h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
         onPointerMove={handlePointerMove}
         onPointerLeave={() => onFocusDomain(null)}
@@ -477,9 +497,9 @@ export function Constellation({
                     named
                       ? canMoveHubs
                         ? hubDrag?.hubId === hub.id && hubDrag.moved
-                          ? "cursor-grabbing outline-none"
-                          : "cursor-grab outline-none"
-                        : "cursor-pointer outline-none"
+                          ? "hub-handle cursor-grabbing"
+                          : "hub-handle cursor-grab"
+                        : "hub-handle cursor-pointer"
                       : undefined
                   }
                   role={named ? "button" : undefined}
@@ -487,7 +507,7 @@ export function Constellation({
                   aria-label={
                     named
                       ? canMoveHubs
-                        ? `Centre ${hub.name} : clic pour zoomer, glisser pour déplacer`
+                        ? `Centre ${hub.name} : Entrée pour zoomer, flèches ou glisser pour déplacer`
                         : `Centre ${hub.name} : zoomer dessus`
                       : undefined
                   }
@@ -523,9 +543,8 @@ export function Constellation({
                   onPointerUp={(event) => {
                     if (!hubDrag || hubDrag.pointerId !== event.pointerId) return;
                     if (hubDrag.moved) {
-                      // Save where every centre ended up (pushed-aside neighbours included).
                       justDragged.current = true;
-                      onPlaceHubs?.(sky.hubs.map((other) => ({ hubId: other.id, x: other.x, y: other.y })));
+                      placeAll();
                     }
                     setHubDrag(null);
                   }}
@@ -545,6 +564,29 @@ export function Constellation({
                       event.preventDefault();
                       onZoomHub?.(hub.id);
                     }
+                    // The arrow keys move the centre, the keyboard alternative to
+                    // dragging it (WCAG 2.1.1). Held down, they keep moving it.
+                    const arrow = ARROWS[event.key];
+                    if (!named || !canMoveHubs || !arrow) return;
+                    event.preventDefault();
+                    const ongoing = hubDrag?.pointerId === KEYBOARD && hubDrag.hubId === hub.id ? hubDrag : null;
+                    const origin =
+                      ongoing?.origin ?? new Map(sky.hubs.map((other) => [other.id, { x: other.x, y: other.y }]));
+                    const preview = new Map(ongoing?.preview ?? origin);
+                    const at = preview.get(hub.id) as Point;
+                    preview.set(hub.id, { x: at.x + (arrow.x * KEY_STEP) / view.k, y: at.y + (arrow.y * KEY_STEP) / view.k });
+                    setHubDrag({ hubId: hub.id, pointerId: KEYBOARD, startX: 0, startY: 0, origin, preview, moved: true });
+                  }}
+                  onKeyUp={(event) => {
+                    // Saved once the key is released, not at every repeat.
+                    if (!ARROWS[event.key] || hubDrag?.pointerId !== KEYBOARD) return;
+                    placeAll();
+                    setHubDrag(null);
+                  }}
+                  onBlur={() => {
+                    if (hubDrag?.pointerId !== KEYBOARD) return;
+                    placeAll();
+                    setHubDrag(null);
                   }}
                 >
                   <circle r={LAYOUT.coreRadius * 2.3} fill="url(#core-halo)" opacity="0.55" />
@@ -557,6 +599,15 @@ export function Constellation({
                     className="spin-slow"
                   />
                   <circle r={LAYOUT.coreRadius * 0.34} fill="#fff" filter="url(#star-glow)" />
+                  {named && (
+                    <circle
+                      className="focus-ring"
+                      r={LAYOUT.coreRadius + 8}
+                      fill="none"
+                      stroke="#c4b5fd"
+                      strokeWidth="2.5"
+                    />
+                  )}
                   {/* Name of the constellation, like a title above it (clear of every star). */}
                   {named && (
                     <text
@@ -593,7 +644,10 @@ export function Constellation({
                       pointerEvents="none"
                       className="fade font-display uppercase"
                       style={{
-                        opacity: focusDomainId === null ? 0.7 : focusDomainId === domain.id ? 1 : 0.45,
+                        opacity:
+                          focusDomainId === null || focusDomainId === domain.id
+                            ? SECTOR_LABEL_OPACITY.rest
+                            : SECTOR_LABEL_OPACITY.dimmed,
                       }}
                     >
                       {domain.name}
@@ -617,6 +671,7 @@ export function Constellation({
                           : null
                       }
                       selected={selectedId === node.starId}
+                      details={describeStar(star, domains, stars)}
                       dimmed={!isLit(node.domainId, node.secondaryDomainId)}
                       showLabel={star.tier === "major" || showAllLabels}
                       labelScale={labelScale}
@@ -629,6 +684,11 @@ export function Constellation({
           })}
         </g>
       </svg>
+
+      <p id={instructionsId} className="sr-only">
+        Tab passe d&apos;une étoile à l&apos;autre, Entrée ouvre un palier. La vue en liste donne les
+        mêmes informations.
+      </p>
 
       {popoverStyle && (
         <motion.div

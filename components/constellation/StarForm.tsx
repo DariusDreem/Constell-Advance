@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { CloseIcon } from "@/components/icons";
+import { useModalFocus } from "@/components/useModalFocus";
 import {
   computeAncestors,
   impliedPrerequisites,
@@ -27,9 +28,23 @@ interface StarFormProps {
   onCancel: () => void;
 }
 
+/** Why a star cannot be ticked as a prerequisite: a short note shown next to it, and the full sentence. */
+interface BlockedReason {
+  note: string;
+  sentence: string;
+}
+
+const TIERS = [
+  ["minor", "Palier", "Étoile discrète"],
+  ["major", "Palier majeur", "Grande étoile"],
+] as const;
+
 /** Modal form to create or edit a milestone. */
 export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFormProps) {
   const editing = request.star;
+  const formRef = useRef<HTMLFormElement>(null);
+  const ids = useId();
+  useModalFocus(formRef);
   const [title, setTitle] = useState(editing?.title ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
   const [domainId, setDomainId] = useState(editing?.domainId ?? request.domainId ?? domains[0]?.id ?? "");
@@ -56,16 +71,19 @@ export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFo
   // Blocked: a star that already depends on the one being edited (that would be
   // a loop), and, for an achieved star, a new prerequisite that is not achieved.
   const groups = useMemo(() => {
-    const blockedReason = (star: Star): string | null => {
+    const blockedReason = (star: Star): BlockedReason | null => {
       if (editing && wouldCreateCycle(stars, editing.id, [star.id])) {
-        return "Ce palier dépend déjà de celui que tu modifies.";
+        return { note: "en dépend déjà", sentence: "Ce palier dépend déjà de celui que tu modifies." };
       }
       if (
         editing?.achievedAt &&
         star.achievedAt === null &&
         !editing.prerequisiteIds.includes(star.id)
       ) {
-        return "Ce palier est atteint : ses nouveaux prérequis doivent l'être aussi.";
+        return {
+          note: "pas encore atteint",
+          sentence: "Ce palier est atteint : ses nouveaux prérequis doivent l'être aussi.",
+        };
       }
       return null;
     };
@@ -132,6 +150,7 @@ export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFo
       }}
     >
       <form
+        ref={formRef}
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
@@ -208,32 +227,42 @@ export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFo
           </Field>
         </div>
 
-        <Field label="Importance">
-          <div className="grid grid-cols-2 gap-2" role="radiogroup">
-            {(
-              [
-                ["minor", "Palier", "Étoile discrète"],
-                ["major", "Palier majeur", "Grande étoile"],
-              ] as const
-            ).map(([value, name, hint]) => (
-              <button
+        {/* Native radio buttons in a fieldset: the group is named by its legend,
+            each choice by its own name, and the arrow keys move between them. */}
+        <fieldset className="flex min-w-0 flex-col gap-1.5">
+          <legend className="mb-1.5 text-xs font-medium text-white/70">Importance</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {TIERS.map(([value, name, hint]) => (
+              <label
                 key={value}
-                type="button"
-                role="radio"
-                aria-checked={tier === value}
-                onClick={() => setTier(value)}
-                className={`rounded-xl border px-3 py-2 text-left transition-colors ${
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2 transition-colors ${
                   tier === value
                     ? "border-white/50 bg-white/10 text-white"
-                    : "border-white/10 text-white/60 hover:bg-white/[0.05]"
+                    : "border-white/15 text-white/75 hover:bg-white/[0.05]"
                 }`}
               >
-                <span className="block text-sm font-medium">{name}</span>
-                <span className="block text-xs text-white/45">{hint}</span>
-              </button>
+                <input
+                  type="radio"
+                  name="tier"
+                  value={value}
+                  checked={tier === value}
+                  onChange={() => setTier(value)}
+                  aria-labelledby={`${ids}-tier-${value}`}
+                  aria-describedby={`${ids}-tier-${value}-hint`}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-violet-300"
+                />
+                <span>
+                  <span id={`${ids}-tier-${value}`} className="block text-sm font-medium">
+                    {name}
+                  </span>
+                  <span id={`${ids}-tier-${value}-hint`} className="block text-xs text-white/60">
+                    {hint}
+                  </span>
+                </span>
+              </label>
             ))}
           </div>
-        </Field>
+        </fieldset>
 
         <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
           <label className="flex cursor-pointer items-center gap-2.5 text-sm text-white/90">
@@ -278,44 +307,73 @@ export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFo
           )}
         </div>
 
+        {/* A fieldset rather than a <label>: each checkbox has its own label (the
+            star's title), and its note (why it is blocked, or implied) is read as
+            its description. */}
         {groups.length > 0 && (
-          <Field label="Prérequis" optional hint="Le palier reste verrouillé tant qu'ils ne sont pas atteints.">
+          <fieldset aria-describedby={`${ids}-prerequisites-hint`} className="flex min-w-0 flex-col gap-1.5">
+            <legend className="mb-1.5 text-xs font-medium text-white/70">
+              Prérequis <span className="font-normal text-white/60">(facultatif)</span>
+            </legend>
             <div className="scroll-thin flex max-h-44 flex-col gap-2 overflow-y-auto rounded-xl border border-white/[0.08] p-2.5">
               {groups.map(({ domain, stars: candidates }) => (
-                <div key={domain.id} className="flex flex-col gap-0.5">
-                  <span className="px-1 text-[11px] font-medium tracking-wider uppercase" style={{ color: domain.color }}>
+                <div
+                  key={domain.id}
+                  role="group"
+                  aria-labelledby={`${ids}-prerequisites-${domain.id}`}
+                  className="flex flex-col gap-0.5"
+                >
+                  <span
+                    id={`${ids}-prerequisites-${domain.id}`}
+                    className="px-1 text-[11px] font-medium tracking-wider uppercase"
+                    style={{ color: domain.color }}
+                  >
                     {domain.name}
                   </span>
-                  {candidates.map(({ star, reason }) => (
-                    <label
-                      key={star.id}
-                      title={reason ?? undefined}
-                      className={`flex items-center gap-2.5 rounded-md px-1 py-1 text-sm ${
-                        reason ? "cursor-not-allowed text-white/30" : "cursor-pointer text-white/85 hover:bg-white/[0.05]"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={reason !== null}
-                        checked={prerequisiteIds.includes(star.id)}
-                        onChange={() => togglePrerequisite(star.id)}
-                        className="h-4 w-4 accent-violet-300"
-                      />
-                      <span className="truncate">{star.title}</span>
-                      {implied.has(star.id) && (
-                        <span
-                          className="ml-auto shrink-0 truncate text-[11px] text-white/40"
-                          title={`Déjà requis par « ${titleOf(implied.get(star.id) as string)} » : aucune ligne n'est tracée pour lui.`}
+                  {candidates.map(({ star, reason }) => {
+                    const via = implied.get(star.id);
+                    const note = reason?.note ?? (via ? `inclus via « ${titleOf(via)} »` : null);
+                    const noteId = `${ids}-prerequisite-${star.id}`;
+                    return (
+                      <div key={star.id} className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-white/[0.05]">
+                        <label
+                          title={reason?.sentence}
+                          className={`flex min-w-0 flex-1 items-center gap-2.5 text-sm ${
+                            reason ? "cursor-not-allowed text-white/30" : "cursor-pointer text-white/85"
+                          }`}
                         >
-                          inclus via « {titleOf(implied.get(star.id) as string)} »
-                        </span>
-                      )}
-                    </label>
-                  ))}
+                          <input
+                            type="checkbox"
+                            disabled={reason !== null}
+                            checked={prerequisiteIds.includes(star.id)}
+                            onChange={() => togglePrerequisite(star.id)}
+                            aria-describedby={note ? noteId : undefined}
+                            className="h-4 w-4 shrink-0 accent-violet-300"
+                          />
+                          <span className="truncate">{star.title}</span>
+                        </label>
+                        {note && (
+                          <span
+                            id={noteId}
+                            className="shrink-0 truncate text-[11px] text-white/60"
+                            title={
+                              reason?.sentence ??
+                              `Déjà requis par « ${titleOf(via as string)} » : aucune ligne n'est tracée pour lui.`
+                            }
+                          >
+                            {note}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               ))}
             </div>
-          </Field>
+            <p id={`${ids}-prerequisites-hint`} className="text-xs text-white/60">
+              Le palier reste verrouillé tant qu&apos;ils ne sont pas atteints.
+            </p>
+          </fieldset>
         )}
 
         {error && (
@@ -337,25 +395,24 @@ export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFo
   );
 }
 
+/** A label around a single control: its text names the control. */
 function Field({
   label,
   optional = false,
-  hint,
   children,
 }: {
   label: string;
   optional?: boolean;
-  hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-xs font-medium text-white/60">
+      <span className="text-xs font-medium text-white/70">
         {label}
-        {optional && <span className="font-normal text-white/35"> (facultatif)</span>}
+        {optional && " "}
+        {optional && <span className="font-normal text-white/60">(facultatif)</span>}
       </span>
       {children}
-      {hint && <span className="text-xs text-white/40">{hint}</span>}
     </label>
   );
 }

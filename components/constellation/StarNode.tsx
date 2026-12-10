@@ -1,16 +1,12 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useId, useState } from "react";
+import { STATUS_LABEL } from "@/lib/constellation/describe";
 import type { LayoutNode } from "@/lib/constellation/layout";
+import { LOCKED_STAR_COLOR, STAR_FILL_OPACITY, STAR_LABEL_OPACITY } from "@/lib/constellation/palette";
 import { sparklePath } from "@/lib/constellation/shapes";
 import { progressRatio } from "@/lib/constellation/status";
 import type { Star, StarStatus } from "@/lib/constellation/types";
-
-export const STATUS_LABEL: Record<StarStatus, string> = {
-  achieved: "Atteinte",
-  available: "Accessible",
-  locked: "Verrouillée",
-};
 
 interface StarNodeProps {
   node: LayoutNode;
@@ -20,6 +16,8 @@ interface StarNodeProps {
   /** Colour of the second domain for bridge stars. */
   secondaryColor: string | null;
   selected: boolean;
+  /** What the drawing shows around the star, in words (lib/constellation/describe.ts). */
+  details: string;
   dimmed: boolean;
   showLabel: boolean;
   /** Counter-scale applied to the label so it stays readable when zoomed out. */
@@ -62,12 +60,14 @@ export const StarNode = memo(function StarNode({
   color,
   secondaryColor,
   selected,
+  details,
   dimmed,
   showLabel,
   labelScale,
   onSelect,
 }: StarNodeProps) {
   const [hovered, setHovered] = useState(false);
+  const detailsId = useId();
   const major = star.tier === "major";
   const size = major ? 12 : 7;
   const ratio = progressRatio(star);
@@ -85,7 +85,9 @@ export const StarNode = memo(function StarNode({
       role="button"
       tabIndex={0}
       aria-label={`${star.title}, ${STATUS_LABEL[status]}`}
+      aria-describedby={detailsId}
       aria-pressed={selected}
+      data-star-id={star.id}
       onClick={(event) => {
         event.stopPropagation();
         onSelect(star.id);
@@ -103,6 +105,7 @@ export const StarNode = memo(function StarNode({
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
     >
+      <desc id={detailsId}>{details}</desc>
       {status !== "locked" && (
         <circle
           r={size * 3.4}
@@ -144,8 +147,8 @@ export const StarNode = memo(function StarNode({
       <path
         className="star-shape"
         d={sparklePath(size, major ? 0.17 : 0.22)}
-        fill={status === "locked" ? "#716d8a" : "#fff"}
-        fillOpacity={status === "achieved" ? 1 : status === "available" ? 0.72 : 0.55}
+        fill={status === "locked" ? LOCKED_STAR_COLOR : "#fff"}
+        fillOpacity={STAR_FILL_OPACITY[status]}
         filter={status === "achieved" ? "url(#star-glow)" : undefined}
       />
 
@@ -160,7 +163,7 @@ export const StarNode = memo(function StarNode({
           fontSize={fontSize}
           fontWeight={major ? 600 : 400}
           fill="#fff"
-          fillOpacity={status === "achieved" ? 0.95 : status === "available" ? 0.72 : 0.42}
+          fillOpacity={STAR_LABEL_OPACITY[status]}
           stroke="#05030d"
           strokeOpacity="0.85"
           strokeWidth={3.5 * labelScale}
@@ -175,6 +178,9 @@ export const StarNode = memo(function StarNode({
           ))}
         </text>
       )}
+
+      {/* Shown while the star has the keyboard focus (see .focus-ring in globals.css). */}
+      <circle className="focus-ring" r={size + 7} fill="none" stroke="#c4b5fd" strokeWidth="2" />
 
       {/* Generous transparent target: small stars stay easy to click. */}
       <circle r={Math.max(18, size + 9)} fill="transparent" />

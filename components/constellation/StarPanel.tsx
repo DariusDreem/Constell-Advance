@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CheckIcon, CloseIcon, LockIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { STATUS_LABEL } from "@/lib/constellation/describe";
 import { progressRatio } from "@/lib/constellation/status";
 import type { Domain, Star, StarStatus } from "@/lib/constellation/types";
 import { formatDate, formatGoal, formatNumber, parseNumber } from "@/lib/format";
-import { STATUS_LABEL } from "./StarNode";
 
 interface StarPanelProps {
   star: Star;
@@ -20,9 +20,15 @@ interface StarPanelProps {
   onEdit: () => void;
   onAddAfter: () => void;
   onDelete: () => void;
+  /** Shown inside the list view, under its star, rather than floating over the sky. */
+  inline?: boolean;
 }
 
-/** Small window shown next to a star: status, numeric progress, prerequisites, actions. */
+/**
+ * Small window shown next to a star: status, numeric progress, prerequisites,
+ * actions. It takes the focus when it opens, so the keyboard reaches its
+ * actions at once, and gives it back to its star when it closes.
+ */
 export function StarPanel({
   star,
   status,
@@ -36,18 +42,32 @@ export function StarPanel({
   onEdit,
   onAddAfter,
   onDelete,
+  inline = false,
 }: StarPanelProps) {
   const [draft, setDraft] = useState(star.currentValue === null ? "" : String(star.currentValue));
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const errorId = useId();
+
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+
+  /** Closes; when the focus was inside, it goes back to the star (in the sky or in the list). */
+  const close = useCallback(() => {
+    const hadFocus = ref.current?.contains(document.activeElement) ?? false;
+    onClose();
+    if (hadFocus) document.querySelector<HTMLElement>(`[data-star-id="${star.id}"]`)?.focus();
+  }, [onClose, star.id]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [close]);
 
   const domain = domains.find((d) => d.id === star.domainId);
   const secondary = domains.find((d) => d.id === star.secondaryDomainId);
@@ -71,7 +91,9 @@ export function StarPanel({
 
   return (
     <section
-      role="dialog"
+      ref={ref}
+      tabIndex={-1}
+      role={inline ? "region" : "dialog"}
       aria-label={`Palier : ${star.title}`}
       className="glass flex min-h-0 w-full flex-col rounded-2xl shadow-[0_18px_50px_rgb(0_0_0/0.55)]"
     >
@@ -79,7 +101,7 @@ export function StarPanel({
         <StatusBadge status={status} />
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           aria-label="Fermer"
           className="grid h-7 w-7 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
         >
@@ -133,6 +155,8 @@ export function StarPanel({
                 inputMode="decimal"
                 value={draft}
                 aria-label="Valeur actuelle"
+                aria-invalid={invalid}
+                aria-describedby={invalid ? errorId : undefined}
                 placeholder="Valeur actuelle"
                 onChange={(event) => setDraft(event.target.value)}
               />
@@ -140,7 +164,11 @@ export function StarPanel({
                 Mettre à jour
               </button>
             </form>
-            {invalid && <p className="text-xs text-rose-200">Entre un nombre positif.</p>}
+            {invalid && (
+              <p id={errorId} role="alert" className="text-xs text-rose-200">
+                Entre un nombre positif.
+              </p>
+            )}
           </section>
         )}
 
@@ -156,7 +184,7 @@ export function StarPanel({
                   Annuler la validation
                 </button>
               ) : (
-                <p className="text-xs leading-relaxed text-white/45">
+                <p className="text-xs leading-relaxed text-white/60">
                   Pour annuler ce palier, annule d&apos;abord :{" "}
                   {achievedDependents.map((other) => other.title).join(", ")}.
                 </p>
@@ -206,7 +234,7 @@ export function StarPanel({
             onClick={() => setConfirming(true)}
             aria-label="Supprimer ce palier"
             title="Supprimer"
-            className="ml-auto grid h-8 w-8 place-items-center rounded-full text-white/45 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
+            className="ml-auto grid h-8 w-8 place-items-center rounded-full text-white/60 transition-colors hover:bg-rose-400/15 hover:text-rose-200"
           >
             <TrashIcon />
           </button>
@@ -222,7 +250,7 @@ function StatusBadge({ status }: { status: StarStatus }) {
       ? "bg-white text-[#0b0618] shadow-[0_0_14px_rgb(255_255_255/0.4)]"
       : status === "available"
         ? "border border-white/35 text-white"
-        : "border border-white/12 text-white/50";
+        : "border border-white/12 text-white/60";
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${style}`}>
       {status === "locked" && <LockIcon width={12} height={12} />}
@@ -258,7 +286,7 @@ function StarList({
 }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="text-[11px] font-medium tracking-[0.18em] text-white/40 uppercase">{title}</h3>
+      <h3 className="text-[11px] font-medium tracking-[0.18em] text-white/60 uppercase">{title}</h3>
       <ul className="flex flex-col gap-0.5">
         {stars.map((star) => {
           const status = statuses.get(star.id) ?? "locked";
@@ -280,10 +308,10 @@ function StarList({
                         : { background: "#716d8a" }
                   }
                 />
-                <span className={status === "locked" ? "truncate text-white/50" : "truncate text-white/90"}>
+                <span className={status === "locked" ? "truncate text-white/60" : "truncate text-white/90"}>
                   {star.title}
                 </span>
-                <span className="ml-auto text-[11px] whitespace-nowrap text-white/35">
+                <span className="ml-auto text-[11px] whitespace-nowrap text-white/60">
                   {STATUS_LABEL[status]}
                 </span>
               </button>

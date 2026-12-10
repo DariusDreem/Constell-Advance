@@ -112,6 +112,17 @@ describe("Workspace", () => {
   });
 
   describe("écran", () => {
+    it("place le ciel dans la zone principale, sous un titre, où mène le lien « Aller au contenu »", () => {
+      // Act
+      renderWorkspace();
+
+      // Assert
+      const main = screen.getByRole("main");
+      expect(main).toHaveAttribute("id", "contenu");
+      expect(main).toHaveAttribute("tabindex", "-1");
+      expect(within(main).getByRole("heading", { level: 1, name: "Ton ciel de paliers" })).toBeInTheDocument();
+    });
+
     it("présente la démonstration avec un lien d'inscription", () => {
       // Act
       renderWorkspace(DEMO);
@@ -264,6 +275,8 @@ describe("Workspace", () => {
       expect(lastSaved()).toMatchObject({ id: STAR_10KM, achievedAt: NOW });
       expect(starButton("10 km, Atteinte")).toBeInTheDocument();
       expect(starButton("Semi-marathon, Accessible")).toBeInTheDocument();
+      // What the colours show is also read aloud.
+      expect(screen.getByRole("status")).toHaveTextContent("« 10 km » atteint. 1 palier débloqué : Semi-marathon.");
     });
 
     it("annule la validation d'un palier atteint", async () => {
@@ -340,6 +353,7 @@ describe("Workspace", () => {
       await user.click(screen.getByRole("button", { name: "Supprimer ?" }));
 
       // Assert
+      expect(screen.getByRole("status")).toHaveTextContent("« 10 km » supprimé.");
       expect(server.deleteStar).toHaveBeenCalledWith(STAR_10KM);
       expect(within(sky()).queryByRole("button", { name: /^10 km/ })).not.toBeInTheDocument();
       expect(starButton("Semi-marathon, Accessible")).toBeInTheDocument();
@@ -375,6 +389,100 @@ describe("Workspace", () => {
       // Assert
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(server.saveStar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("vue en liste", () => {
+    const list = () => screen.getByRole("region", { name: "Liste des paliers" });
+
+    it("remplace le dessin par la liste des paliers et retient ce choix", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Liste" }));
+
+      // Assert
+      expect(screen.getByRole("button", { name: "Liste" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Ciel" })).toHaveAttribute("aria-pressed", "false");
+      expect(screen.queryByRole("group", { name: "Constellations de tes paliers" })).not.toBeInTheDocument();
+      expect(within(list()).getByRole("button", { name: "10 km, Accessible" })).toBeInTheDocument();
+      expect(window.localStorage.getItem("constellation:view")).toBe("list");
+    });
+
+    it("s'ouvre directement sur la liste choisie lors d'une visite précédente", () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+
+      // Act
+      renderWorkspace();
+
+      // Assert
+      expect(list()).toBeInTheDocument();
+    });
+
+    it("revient au dessin du ciel", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Ciel" }));
+
+      // Assert
+      expect(sky()).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Liste des paliers" })).not.toBeInTheDocument();
+    });
+
+    it("s'atteint par le lien d'évitement, qui place le focus sur son titre", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.tab();
+      await user.keyboard("{Enter}");
+
+      // Assert
+      expect(screen.getByRole("link", { name: "Aller à la liste des paliers" })).toHaveAttribute(
+        "href",
+        "#liste-paliers-titre",
+      );
+      expect(screen.getByRole("heading", { level: 2, name: "Liste des paliers" })).toHaveFocus();
+    });
+
+    it("valide un palier depuis sa fenêtre, ouverte sous lui dans la liste", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+      const user = userEvent.setup();
+      renderWorkspace();
+      await user.click(screen.getByRole("button", { name: "10 km, Accessible" }));
+
+      // Act
+      await user.click(
+        within(screen.getByRole("region", { name: "Palier : 10 km" })).getByRole("button", { name: "Valider ce palier" }),
+      );
+
+      // Assert
+      expect(lastSaved()).toMatchObject({ id: STAR_10KM, achievedAt: NOW });
+      expect(within(list()).getByRole("button", { name: "10 km, Atteinte" })).toHaveAttribute("aria-expanded", "true");
+      expect(within(list()).getByRole("button", { name: "Semi-marathon, Accessible" })).toBeInTheDocument();
+    });
+
+    it("ajoute un palier dans un domaine de la liste", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Ajouter un palier à Créatif" }));
+
+      // Assert
+      const form = screen.getByRole("dialog", { name: "Nouveau palier" });
+      expect(within(form).getByRole("combobox", { name: "Domaine" })).toHaveValue(DOMAIN_CREATIF);
     });
   });
 
@@ -432,6 +540,27 @@ describe("Workspace", () => {
   });
 
   describe("domaines", () => {
+    it("change l'ordre des domaines au clavier : le ciel suit, l'ordre est enregistré, le focus reste", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderWorkspace();
+      await user.click(screen.getByRole("button", { name: "Modifier Sport" }));
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Descendre le domaine" }));
+
+      // Assert
+      expect(server.arrangeDomains).toHaveBeenCalledWith([
+        { id: DOMAIN_CREATIF, hubId: null, position: 0 },
+        { id: DOMAIN_SPORT, hubId: null, position: 1 },
+      ]);
+      const navigation = screen.getByRole("navigation", { name: "Domaines" });
+      expect(within(navigation).getByRole("button", { name: "Modifier Créatif" })).toBeInTheDocument();
+      // Sport is now last: the focus moves to the button that still works.
+      expect(screen.getByRole("button", { name: "Descendre le domaine" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Monter le domaine" })).toHaveFocus();
+    });
+
     it("ajoute un domaine et l'enregistre", async () => {
       // Arrange
       const user = userEvent.setup();
@@ -526,7 +655,7 @@ describe("Workspace", () => {
       // Assert
       expect(server.saveHub).toHaveBeenCalledWith({ ...HUB, name: "Vie pro et études" });
       expect(
-        screen.getByRole("button", { name: "Centre Vie pro et études : clic pour zoomer, glisser pour déplacer" }),
+        screen.getByRole("button", { name: "Centre Vie pro et études : Entrée pour zoomer, flèches ou glisser pour déplacer" }),
       ).toBeInTheDocument();
     });
 

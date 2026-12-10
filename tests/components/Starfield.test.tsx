@@ -1,6 +1,7 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Starfield } from "../../components/cosmos/Starfield";
+import { AnimationToggle } from "../../components/motion/AnimationToggle";
 import { setReducedMotion } from "../helpers/browser";
 
 /*
@@ -211,6 +212,25 @@ describe("Starfield", () => {
       expect(frames.waiting()).toBe(0);
       expect(drawing.context.arc).toHaveBeenCalledTimes(STAR_COUNT);
       act(() => setReducedMotion(false));
+      expect(frames.waiting()).toBe(1);
+    });
+
+    it("s'arrête quand le visiteur met les animations en pause, et reprend ensuite", () => {
+      // Arrange
+      render(
+        <>
+          <AnimationToggle />
+          <Starfield />
+        </>,
+      );
+      const pause = screen.getByRole("button", { name: "Mettre les animations en pause" });
+      expect(frames.waiting()).toBe(1);
+
+      // Act & Assert
+      fireEvent.click(pause);
+      expect(frames.waiting()).toBe(0);
+      expect(drawing.context.arc).toHaveBeenCalledTimes(STAR_COUNT);
+      fireEvent.click(pause);
       expect(frames.waiting()).toBe(1);
     });
   });

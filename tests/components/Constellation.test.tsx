@@ -275,6 +275,21 @@ describe("Constellation", () => {
       // Assert
       expect(view().k).toBeCloseTo(start * ZOOM_STEP, 4);
     });
+
+    it("zoome d'un coup quand le visiteur a mis les animations en pause", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:animations", "paused");
+      const user = userEvent.setup();
+      renderSky();
+      measure();
+      const start = view().k;
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Zoomer" }));
+
+      // Assert
+      expect(view().k).toBeCloseTo(start * ZOOM_STEP, 4);
+    });
   });
 
   describe("sélection", () => {
@@ -431,6 +446,7 @@ describe("Constellation", () => {
 
       // Assert
       expect(hubHandle("Vie pro")).toHaveAccessibleName("Centre Vie pro : zoomer dessus");
+      expect(hubHandle("Vie pro").querySelector(":scope > .focus-ring")).not.toBeNull();
       expect(onZoomHub.mock.calls).toEqual([[MAIN_HUB_ID], [HUB_ALICE]]);
       expect(onSelect).not.toHaveBeenCalled();
     });
@@ -488,12 +504,79 @@ describe("Constellation", () => {
     const moveTo = (name: string, clientX: number, clientY = 300) =>
       fireEvent.pointerMove(hubHandle(name), { pointerId: 7, clientX, clientY });
 
-    it("indique qu'un centre peut être glissé", () => {
+    it("indique qu'un centre se déplace aux flèches ou en le glissant", () => {
       // Act
       renderSky({ ...TWO_CENTRES, canMoveHubs: true });
 
       // Assert
-      expect(hubHandle("Vie pro")).toHaveAccessibleName("Centre Vie pro : clic pour zoomer, glisser pour déplacer");
+      expect(hubHandle("Vie pro")).toHaveAccessibleName(
+        "Centre Vie pro : Entrée pour zoomer, flèches ou glisser pour déplacer",
+      );
+    });
+
+    it("déplace le centre avec les flèches, et l'enregistre une fois la touche relâchée", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const { onPlaceHubs, onZoomHub } = renderSky({ ...TWO_CENTRES, canMoveHubs: true });
+      measure();
+      const { k } = view();
+      const main = hubCentre("Principal");
+      const pro = hubCentre("Vie pro");
+      hubHandle("Vie pro").focus();
+
+      // Act: held down, then released.
+      await user.keyboard("{ArrowRight>2}");
+
+      // Assert: it follows each repeat, nothing is saved yet.
+      expect(hubCentre("Vie pro").x).toBeCloseTo(pro.x + 80 / k, 1);
+      expect(onPlaceHubs).not.toHaveBeenCalled();
+
+      // Act
+      await user.keyboard("{/ArrowRight}{ArrowDown}");
+
+      // Assert: one save per release, every centre included. The test does not
+      // give the saved places back to the sky, so the second press starts again
+      // from the first place.
+      expect(onPlaceHubs).toHaveBeenCalledTimes(2);
+      const [[afterRight], [afterDown]] = onPlaceHubs.mock.calls;
+      expect(afterRight[0]).toEqual({ hubId: MAIN_HUB_ID, ...main });
+      expect(afterRight[1].hubId).toBe(HUB_ALICE);
+      expect(afterRight[1].x).toBeCloseTo(pro.x + 80 / k, 1);
+      expect(afterRight[1].y).toBeCloseTo(pro.y, 1);
+      expect(afterDown[1].x).toBeCloseTo(pro.x, 1);
+      expect(afterDown[1].y).toBeCloseTo(pro.y + 40 / k, 1);
+      expect(onZoomHub).not.toHaveBeenCalled();
+    });
+
+    it("enregistre la place si le focus quitte le centre avant que la touche soit relâchée", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const { onPlaceHubs } = renderSky({ ...TWO_CENTRES, canMoveHubs: true });
+      measure();
+      hubHandle("Vie pro").focus();
+
+      // Act
+      await user.keyboard("{ArrowLeft>}");
+      act(() => hubHandle("Vie pro").blur());
+
+      // Assert
+      expect(onPlaceHubs).toHaveBeenCalledOnce();
+    });
+
+    it("laisse les flèches au ciel tant que les positions ne peuvent pas être enregistrées", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const { onPlaceHubs } = renderSky(TWO_CENTRES);
+      measure();
+      const pro = hubCentre("Vie pro");
+      hubHandle("Vie pro").focus();
+
+      // Act
+      await user.keyboard("{ArrowRight}");
+
+      // Assert
+      expect(hubCentre("Vie pro")).toEqual(pro);
+      expect(onPlaceHubs).not.toHaveBeenCalled();
     });
 
     it("déplace le centre glissé et enregistre la place de chaque centre, sans zoomer", () => {

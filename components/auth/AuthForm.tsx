@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { Logo } from "@/components/Logo";
+import { AnimationToggle } from "@/components/motion/AnimationToggle";
 import { signIn, signUp } from "@/lib/actions/auth";
 import { NOT_CONFIGURED, type AuthState } from "@/lib/actions/types";
 
@@ -31,13 +32,17 @@ const COPY = {
 export function AuthForm({ mode, configured }: { mode: "login" | "register"; configured: boolean }) {
   const [state, action, pending] = useActionState(mode === "login" ? signIn : signUp, INITIAL);
   const copy = COPY[mode];
+  const hintId = useId();
 
   return (
-    <main className="grid min-h-dvh place-items-center overflow-y-auto p-4">
+    <main id="contenu" tabIndex={-1} className="grid min-h-dvh place-items-center overflow-y-auto p-4">
       <div className="glass flex w-full max-w-sm flex-col gap-6 rounded-2xl p-7">
-        <Link href="/" aria-label="Constellation, accueil" className="self-start">
-          <Logo />
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" aria-label="Constellation, accueil">
+            <Logo />
+          </Link>
+          <AnimationToggle />
+        </div>
         <h1 className="font-display text-2xl font-semibold text-white">{copy.title}</h1>
 
         {!configured && (
@@ -48,21 +53,29 @@ export function AuthForm({ mode, configured }: { mode: "login" | "register"; con
 
         <form action={action} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-white/60">Email</span>
+            <span className="text-xs font-medium text-white/70">Email</span>
             <input className="field" type="email" name="email" autoComplete="email" required />
           </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-white/60">Mot de passe</span>
-            <input
-              className="field"
-              type="password"
-              name="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              minLength={8}
-              required
-            />
-            {mode === "register" && <span className="text-xs text-white/40">8 caractères minimum.</span>}
-          </label>
+          {/* The length rule is the field's description, not part of its name. */}
+          <div className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-white/70">Mot de passe</span>
+              <input
+                className="field"
+                type="password"
+                name="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                minLength={8}
+                required
+                aria-describedby={mode === "register" ? hintId : undefined}
+              />
+            </label>
+            {mode === "register" && (
+              <p id={hintId} className="text-xs text-white/60">
+                8 caractères minimum.
+              </p>
+            )}
+          </div>
 
           {state.error && (
             <p role="alert" className="text-sm text-rose-200">
