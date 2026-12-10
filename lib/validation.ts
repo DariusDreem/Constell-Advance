@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+// The pages run under a Content-Security-Policy without 'unsafe-eval'
+// (lib/security/csp.ts). Zod tries `new Function` to compile its checks; even
+// caught, the attempt is reported by the browser as a violation. jitless skips
+// both the attempt and the compilation: the same checks, without eval.
+z.config({ jitless: true });
+
 const id = z.guid();
 
 export const domainSchema = z.object({

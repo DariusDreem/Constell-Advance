@@ -12,8 +12,9 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [
           // The site cannot be embedded in another site's frame (clickjacking).
+          // The Content-Security-Policy, which also forbids frames, is set per
+          // request by proxy.ts (pages and API) and app/api/docs/route.ts.
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
