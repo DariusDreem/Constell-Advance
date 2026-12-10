@@ -1,0 +1,10 @@
+# Exceptions connues du lint du contrat (redocly.yaml), chacune à un seul endroit.
+# Le fichier se régénère avec `npx redocly lint docs/openapi.json --generate-ignore-file` ;
+# garder alors les raisons ci-dessous.
+docs/openapi.json:
+  # Aucune licence n'a encore été choisie pour le projet : c'est au propriétaire de la fixer.
+  info-license:
+    - '#/info'
+  # Document statique, servi tel quel : aucune erreur 4xx n'est possible.
+  operation-4xx-response:
+    - '#/paths/~1openapi.json/get/responses'

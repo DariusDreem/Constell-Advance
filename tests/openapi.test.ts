@@ -47,6 +47,13 @@ function routesOnDisk(): Map<string, string[]> {
 }
 
 describe("OpenAPI document", () => {
+  it("matches the contract committed in docs/openapi.json", async () => {
+    // The contract is versioned next to the code: a pull request shows every
+    // change to it, and Redocly lints this file in CI (`npm run lint:openapi`).
+    // After a change to the API, rewrite it with `npm run openapi:update`.
+    await expect(`${JSON.stringify(doc, null, 2)}\n`).toMatchFileSnapshot("../docs/openapi.json");
+  });
+
   it("is an OpenAPI 3.1 document served under the API base", () => {
     expect(doc.openapi).toBe("3.1.0");
     expect(doc.servers[0].url).toBe(API_BASE);
