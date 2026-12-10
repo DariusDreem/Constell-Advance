@@ -392,8 +392,8 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
 
 Le ciel s'anime : étoiles qui scintillent, halos qui respirent, fils qui défilent, zooms qui
 glissent. Quand le visiteur a demandé à son système de réduire les animations
-(`prefers-reduced-motion: reduce`, critère WCAG 2.3.3 et RGAA 13.8), le site suit ce réglage,
-y compris s'il change pendant la visite :
+(`prefers-reduced-motion: reduce`, critère WCAG 2.3.3), le site suit ce réglage, y compris s'il
+change pendant la visite :
 
 | Ce qui bouge                                            | Avec le mouvement réduit                          | Où                                         |
 | ------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
@@ -404,6 +404,10 @@ y compris s'il change pendant la visite :
 | Bouton trou noir ↔ étoile, fenêtre d'un palier, glisser-déposer des domaines | Mouvements instantanés (`MotionConfig reducedMotion="user"`) | `components/motion/MotionProvider.tsx`, `components/sidebar/CollapseToggle.tsx` |
 
 Les fondus (apparition du ciel, domaine mis en avant) sont conservés : ils ne déplacent rien.
+
+Limite : le critère RGAA 13.8 (WCAG 2.2.2) demande que tout visiteur puisse arrêter un contenu
+qui bouge plus de 5 secondes. Un visiteur qui n'a pas activé ce réglage ne peut pas encore
+arrêter le scintillement depuis la page : il faudrait un bouton « Mettre en pause les animations ».
 
 Pour essayer : Windows, Paramètres › Accessibilité › Effets visuels › Effets d'animation ;
 macOS, Réglages › Accessibilité › Affichage › Réduire les animations ; ou, dans les outils de
