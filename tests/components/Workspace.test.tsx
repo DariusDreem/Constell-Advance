@@ -652,7 +652,7 @@ describe("Workspace", () => {
       // Assert
       expect(server.saveHub).toHaveBeenCalledWith({ ...HUB, name: "Vie pro et études" });
       expect(
-        screen.getByRole("button", { name: "Centre Vie pro et études : clic pour zoomer, glisser pour déplacer" }),
+        screen.getByRole("button", { name: "Centre Vie pro et études : Entrée pour zoomer, flèches ou glisser pour déplacer" }),
       ).toBeInTheDocument();
     });
 

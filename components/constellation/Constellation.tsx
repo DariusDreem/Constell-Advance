@@ -73,6 +73,19 @@ interface HubDrag {
   moved: boolean;
 }
 
+/** The pointer id given to a move made with the arrow keys. */
+const KEYBOARD = -1;
+
+/** How far one arrow key press moves a centre, in screen pixels. */
+const KEY_STEP = 40;
+
+const ARROWS: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+
 /** Below this many screen pixels, a press on a centre is a click (zoom), not a drag. */
 const DRAG_THRESHOLD = 4;
 
@@ -98,7 +111,7 @@ const boundsOfHub = (hub: SkyHub): Bounds => ({
  * and its stars placed by `computeLayout`, arranged by `arrangeSky`. Wheel to
  * zoom, drag to move, hover a sector to focus it, double-click inside one to
  * add a milestone there, click a centre to zoom on its constellation, drag a
- * centre to move its constellation.
+ * centre (or move it with the arrow keys) to move its constellation.
  */
 export function Constellation({
   hubs,
@@ -127,6 +140,8 @@ export function Constellation({
     () => arrangeSky(hubLayouts, hubDrag?.preview ?? fixed),
     [hubLayouts, fixed, hubDrag],
   );
+  /** Saves where every centre ended up (pushed-aside neighbours included). */
+  const placeAll = () => onPlaceHubs?.(sky.hubs.map((other) => ({ hubId: other.id, x: other.x, y: other.y })));
   const starOf = useMemo(() => new Map(stars.map((star) => [star.id, star])), [stars]);
   const domainOf = useMemo(() => new Map(domains.map((domain) => [domain.id, domain])), [domains]);
   // Sector tints are drawn relative to their own centre, out to its outer ring.
@@ -491,7 +506,7 @@ export function Constellation({
                   aria-label={
                     named
                       ? canMoveHubs
-                        ? `Centre ${hub.name} : clic pour zoomer, glisser pour déplacer`
+                        ? `Centre ${hub.name} : Entrée pour zoomer, flèches ou glisser pour déplacer`
                         : `Centre ${hub.name} : zoomer dessus`
                       : undefined
                   }
@@ -527,9 +542,8 @@ export function Constellation({
                   onPointerUp={(event) => {
                     if (!hubDrag || hubDrag.pointerId !== event.pointerId) return;
                     if (hubDrag.moved) {
-                      // Save where every centre ended up (pushed-aside neighbours included).
                       justDragged.current = true;
-                      onPlaceHubs?.(sky.hubs.map((other) => ({ hubId: other.id, x: other.x, y: other.y })));
+                      placeAll();
                     }
                     setHubDrag(null);
                   }}
@@ -549,6 +563,29 @@ export function Constellation({
                       event.preventDefault();
                       onZoomHub?.(hub.id);
                     }
+                    // The arrow keys move the centre, the keyboard alternative to
+                    // dragging it (WCAG 2.1.1). Held down, they keep moving it.
+                    const arrow = ARROWS[event.key];
+                    if (!named || !canMoveHubs || !arrow) return;
+                    event.preventDefault();
+                    const ongoing = hubDrag?.pointerId === KEYBOARD && hubDrag.hubId === hub.id ? hubDrag : null;
+                    const origin =
+                      ongoing?.origin ?? new Map(sky.hubs.map((other) => [other.id, { x: other.x, y: other.y }]));
+                    const preview = new Map(ongoing?.preview ?? origin);
+                    const at = preview.get(hub.id) as Point;
+                    preview.set(hub.id, { x: at.x + (arrow.x * KEY_STEP) / view.k, y: at.y + (arrow.y * KEY_STEP) / view.k });
+                    setHubDrag({ hubId: hub.id, pointerId: KEYBOARD, startX: 0, startY: 0, origin, preview, moved: true });
+                  }}
+                  onKeyUp={(event) => {
+                    // Saved once the key is released, not at every repeat.
+                    if (!ARROWS[event.key] || hubDrag?.pointerId !== KEYBOARD) return;
+                    placeAll();
+                    setHubDrag(null);
+                  }}
+                  onBlur={() => {
+                    if (hubDrag?.pointerId !== KEYBOARD) return;
+                    placeAll();
+                    setHubDrag(null);
                   }}
                 >
                   <circle r={LAYOUT.coreRadius * 2.3} fill="url(#core-halo)" opacity="0.55" />
