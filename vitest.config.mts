@@ -37,7 +37,8 @@ export default defineConfig({
       // Raised step by step towards 80 as tests are added, never lowered.
       // 48: lib/services tested (measured 48.22 %).
       // 52: lib/actions, data, format, validation and demo tested (measured 52.63 %).
-      thresholds: { lines: 52 },
+      // 80: React components tested (measured 92.49 %); the target set for the project.
+      thresholds: { lines: 80 },
     },
   },
 });
