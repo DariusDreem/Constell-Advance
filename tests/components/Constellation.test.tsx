@@ -5,7 +5,7 @@ import { Constellation } from "../../components/constellation/Constellation";
 import { computeSky, MAIN_HUB_ID, type Sky } from "../../lib/constellation/sky";
 import { computeStatuses } from "../../lib/constellation/status";
 import type { Hub, HubPlacement, Point } from "../../lib/constellation/types";
-import { resizeObserved } from "../helpers/browser";
+import { resizeObserved, setReducedMotion } from "../helpers/browser";
 import { DOMAIN_CREATIF, DOMAIN_SPORT, HUB_ALICE, STAR_10KM, STAR_5KM } from "../helpers/sky-fixtures";
 import { CREATIF, CROQUIS, DOMAINS, FIVE_KM, SEMI, SPORT, STARS, TEN_KM } from "../helpers/sky-model";
 
@@ -225,6 +225,55 @@ describe("Constellation", () => {
 
       // Assert
       expect(labelOf("10 km, Accessible")).not.toBeNull();
+    });
+  });
+
+  describe("mouvement réduit", () => {
+    it("zoome et dézoome d'un coup, sans glisser", async () => {
+      // Arrange
+      setReducedMotion(true);
+      const user = userEvent.setup();
+      renderSky();
+      measure();
+      const start = view().k;
+
+      // Act & Assert: no waiting, the new zoom is there at once.
+      await user.click(screen.getByRole("button", { name: "Zoomer" }));
+      expect(view().k).toBeCloseTo(start * ZOOM_STEP, 4);
+      await user.click(screen.getByRole("button", { name: "Dézoomer" }));
+      expect(view().k).toBeCloseTo(start, 4);
+    });
+
+    it("recentre et cadre un centre d'un coup", async () => {
+      // Arrange
+      setReducedMotion(true);
+      const user = userEvent.setup();
+      const { sky, update } = renderSky(TWO_CENTRES);
+      measure();
+      const pro = sky.hubs.find((hub) => hub.id === HUB_ALICE) as Sky["hubs"][number];
+
+      // Act & Assert
+      update({ zoomRequest: { hubId: HUB_ALICE, token: 1 } });
+      expectView(
+        framing({ minX: pro.x - pro.radius, minY: pro.y - pro.radius, maxX: pro.x + pro.radius, maxY: pro.y + pro.radius }),
+      );
+      await user.click(screen.getByRole("button", { name: "Recentrer sur tout le ciel" }));
+      expectView(framing(sky.bounds));
+    });
+
+    it("suit le réglage s'il est activé pendant la visite", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderSky();
+      measure();
+      const start = view().k;
+
+      // Act
+      act(() => setReducedMotion(true));
+      await user.click(screen.getByRole("button", { name: "Zoomer" }));
+
+      // Assert
+      expect(view().k).toBeCloseTo(start * ZOOM_STEP, 4);
     });
   });
 
