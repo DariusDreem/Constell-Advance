@@ -43,20 +43,52 @@ export function resizeObserved(width: number, height: number): void {
   for (const observer of FakeResizeObserver.instances) observer.resize(width, height);
 }
 
-/** matchMedia: answers "no" to every query unless told otherwise (e.g. reduced motion). */
-export function installMatchMedia(matching: (query: string) => boolean = () => false): void {
-  window.matchMedia = (query: string) =>
-    ({
-      matches: matching(query),
+/**
+ * The visitor's "reduce motion" system setting, as the page reads it with
+ * matchMedia. Matches both "(prefers-reduced-motion: reduce)" (the site) and
+ * "(prefers-reduced-motion)" (the motion library).
+ */
+const REDUCED_MOTION = /^\(prefers-reduced-motion(: ?reduce)?\)$/;
+let reducedMotion = false;
+const changeListeners = new Set<{ list: MediaQueryList; listener: EventListener }>();
+
+/** matchMedia: every query answers "no", except reduced motion when the test turns it on. */
+export function installMatchMedia(): void {
+  window.matchMedia = (query: string) => {
+    const list = {
       media: query,
+      get matches() {
+        return reducedMotion && REDUCED_MOTION.test(query);
+      },
       onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
+      addEventListener: (type: string, listener: EventListener) => {
+        if (type === "change") changeListeners.add({ list, listener });
+      },
+      removeEventListener: (type: string, listener: EventListener) => {
+        for (const entry of changeListeners) {
+          if (entry.list === list && entry.listener === listener) changeListeners.delete(entry);
+        }
+      },
+      addListener: (listener: EventListener) => list.addEventListener("change", listener),
+      removeListener: (listener: EventListener) => list.removeEventListener("change", listener),
       dispatchEvent: () => false,
-    }) as MediaQueryList;
+    } as unknown as MediaQueryList;
+    return list;
+  };
 }
+
+/** The visitor turns "reduce motion" on or off; open pages are told, as in a browser. */
+export function setReducedMotion(on: boolean): void {
+  if (reducedMotion === on) return;
+  reducedMotion = on;
+  for (const { list, listener } of [...changeListeners]) {
+    if (REDUCED_MOTION.test(list.media)) listener(new Event("change"));
+  }
+}
+
+/** Pages still listening to the "reduce motion" setting. */
+export const reducedMotionListeners = (): number =>
+  [...changeListeners].filter(({ list }) => REDUCED_MOTION.test(list.media)).length;
 
 /**
  * The width and height of an <svg> (SVGAnimatedLength), which d3-zoom reads to
