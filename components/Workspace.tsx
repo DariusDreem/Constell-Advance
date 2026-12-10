@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Constellation, type ZoomRequest } from "@/components/constellation/Constellation";
+import { SKY_LIST_HEADING_ID, SkyList } from "@/components/constellation/SkyList";
 import { StarForm, type StarFormRequest } from "@/components/constellation/StarForm";
 import { StarPanel } from "@/components/constellation/StarPanel";
 import { CloseIcon, PlusIcon } from "@/components/icons";
 import { AnimationToggle } from "@/components/motion/AnimationToggle";
 import { Sidebar } from "@/components/sidebar/Sidebar";
+import { useSkyView } from "@/components/useSkyView";
 import { arrangeDomains, deleteDomain, saveDomain } from "@/lib/actions/domains";
 import { deleteHub, placeHubs, resetHubPlacement, saveHub } from "@/lib/actions/hubs";
 import { deleteStar, saveStar } from "@/lib/actions/stars";
@@ -20,7 +22,7 @@ import type { Domain, Hub, HubPlacement, Star } from "@/lib/constellation/types"
 import type { ConstellationData } from "@/lib/data";
 
 /**
- * The whole screen: sidebar, constellation, detail panel and forms.
+ * The whole screen: sidebar, constellation (or its list view), detail panel and forms.
  * Changes are applied to the screen at once; when signed in they are then
  * saved through Server Actions, and undone on screen if saving fails.
  * In demo mode nothing leaves the browser.
@@ -76,6 +78,13 @@ export function Workspace({
   const [focusDomainId, setFocusDomainId] = useState<string | null>(null);
   const [form, setForm] = useState<StarFormRequest | null>(null);
   const [error, setError] = useState<string | null>(loadError);
+  const [view, setView] = useSkyView();
+  // Bumped by the skip link « Aller à la liste des paliers »: focuses the list's heading.
+  const [listFocus, setListFocus] = useState(0);
+
+  useEffect(() => {
+    if (listFocus > 0) document.getElementById(SKY_LIST_HEADING_ID)?.focus();
+  }, [listFocus]);
 
   const statuses = useMemo(() => computeStatuses(stars), [stars]);
   const selected = stars.find((star) => star.id === selectedId) ?? null;
@@ -281,8 +290,58 @@ export function Workspace({
     );
   };
 
+  const createInDomain = (domainId: string) => {
+    setSelectedId(null);
+    setForm({ domainId });
+  };
+
+  const starPanel = selected && (
+    <StarPanel
+      key={selected.id}
+      star={selected}
+      status={statuses.get(selected.id) ?? "locked"}
+      domains={domains}
+      stars={stars}
+      statuses={statuses}
+      inline={view === "list"}
+      onClose={closePanel}
+      onSelect={setSelectedId}
+      onToggleAchieved={() => {
+        if (statuses.get(selected.id) === "locked") return;
+        // A star that other achieved stars build on cannot be un-validated.
+        const blocksDependents =
+          selected.achievedAt !== null &&
+          stars.some((other) => other.achievedAt !== null && other.prerequisiteIds.includes(selected.id));
+        if (blocksDependents) return;
+        commitStar({
+          ...selected,
+          achievedAt: selected.achievedAt === null ? new Date().toISOString() : null,
+        });
+      }}
+      onProgress={(value) =>
+        commitStar(
+          applyProgress(selected, value, statuses.get(selected.id) === "locked", new Date().toISOString()),
+        )
+      }
+      onEdit={() => setForm({ star: selected })}
+      onAddAfter={() => setForm({ domainId: selected.domainId, prerequisiteIds: [selected.id] })}
+      onDelete={() => removeStar(selected.id)}
+    />
+  );
+
   return (
     <div className="flex h-dvh w-full overflow-hidden">
+      <a
+        href={`#${SKY_LIST_HEADING_ID}`}
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault();
+          setView("list");
+          setListFocus((count) => count + 1);
+        }}
+      >
+        Aller à la liste des paliers
+      </a>
       <Sidebar
         hubs={hubs}
         hubsEnabled={hubsEnabled}
@@ -304,67 +363,8 @@ export function Workspace({
 
       <main id="contenu" tabIndex={-1} className="relative min-w-0 flex-1">
         <h1 className="sr-only">Ton ciel de paliers</h1>
-        <Constellation
-          hubs={hubs}
-          zoomRequest={zoomRequest}
-          onZoomHub={zoomOnHub}
-          mainPosition={mainPosition}
-          canMoveHubs={positionsEnabled}
-          onPlaceHubs={placeCentres}
-          domains={domains}
-          stars={stars}
-          statuses={statuses}
-          selectedId={selectedId}
-          focusDomainId={focusDomainId}
-          onSelect={setSelectedId}
-          onFocusDomain={setFocusDomainId}
-          onCreateInDomain={(domainId) => {
-            setSelectedId(null);
-            setForm({ domainId });
-          }}
-          popover={
-            selected && (
-              <StarPanel
-                key={selected.id}
-                star={selected}
-                status={statuses.get(selected.id) ?? "locked"}
-                domains={domains}
-                stars={stars}
-                statuses={statuses}
-                onClose={closePanel}
-                onSelect={setSelectedId}
-                onToggleAchieved={() => {
-                  if (statuses.get(selected.id) === "locked") return;
-                  // A star that other achieved stars build on cannot be un-validated.
-                  const blocksDependents =
-                    selected.achievedAt !== null &&
-                    stars.some(
-                      (other) => other.achievedAt !== null && other.prerequisiteIds.includes(selected.id),
-                    );
-                  if (blocksDependents) return;
-                  commitStar({
-                    ...selected,
-                    achievedAt: selected.achievedAt === null ? new Date().toISOString() : null,
-                  });
-                }}
-                onProgress={(value) =>
-                  commitStar(
-                    applyProgress(
-                      selected,
-                      value,
-                      statuses.get(selected.id) === "locked",
-                      new Date().toISOString(),
-                    ),
-                  )
-                }
-                onEdit={() => setForm({ star: selected })}
-                onAddAfter={() => setForm({ domainId: selected.domainId, prerequisiteIds: [selected.id] })}
-                onDelete={() => removeStar(selected.id)}
-              />
-            )
-          }
-        />
-
+        {/* The toolbar comes first, so that the keyboard reaches it right after
+            the skip link; it is drawn over the top of the sky. */}
         <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex items-start justify-between gap-3">
           {live ? (
             <span />
@@ -377,7 +377,8 @@ export function Workspace({
               </Link>
             </p>
           )}
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+            <ViewSwitch view={view} onChange={setView} />
             <AnimationToggle />
             <button
               type="button"
@@ -391,19 +392,52 @@ export function Workspace({
           </div>
         </div>
 
-        {domains.length === 0 && (
-          <EmptyHint title="Ton ciel est encore vide">
-            Crée ton premier domaine dans le panneau de gauche : chaque domaine devient une branche de la
-            constellation.
-          </EmptyHint>
-        )}
-        {domains.length > 0 && stars.length === 0 && (
-          <EmptyHint title="Allume ta première étoile">
-            Ajoute un palier avec le bouton « Nouveau palier ». Les suivants viendront s&apos;y accrocher.
-          </EmptyHint>
-        )}
+        {view === "sky" ? (
+          <>
+            <Constellation
+              hubs={hubs}
+              zoomRequest={zoomRequest}
+              onZoomHub={zoomOnHub}
+              mainPosition={mainPosition}
+              canMoveHubs={positionsEnabled}
+              onPlaceHubs={placeCentres}
+              domains={domains}
+              stars={stars}
+              statuses={statuses}
+              selectedId={selectedId}
+              focusDomainId={focusDomainId}
+              onSelect={setSelectedId}
+              onFocusDomain={setFocusDomainId}
+              onCreateInDomain={createInDomain}
+              popover={starPanel}
+            />
 
-        <Legend />
+            {domains.length === 0 && (
+              <EmptyHint title="Ton ciel est encore vide">
+                Crée ton premier domaine dans le panneau de gauche : chaque domaine devient une branche de la
+                constellation.
+              </EmptyHint>
+            )}
+            {domains.length > 0 && stars.length === 0 && (
+              <EmptyHint title="Allume ta première étoile">
+                Ajoute un palier avec le bouton « Nouveau palier ». Les suivants viendront s&apos;y accrocher.
+              </EmptyHint>
+            )}
+
+            <Legend />
+          </>
+        ) : (
+          <SkyList
+            hubs={hubs}
+            domains={domains}
+            stars={stars}
+            statuses={statuses}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onCreateInDomain={createInDomain}
+            panel={starPanel}
+          />
+        )}
 
         {form && (
           <StarForm
@@ -433,6 +467,31 @@ export function Workspace({
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Chooses between the drawing of the sky and its list: two toggle buttons, the active one pressed. */
+function ViewSwitch({ view, onChange }: { view: "sky" | "list"; onChange: (view: "sky" | "list") => void }) {
+  const options = [
+    ["sky", "Ciel"],
+    ["list", "Liste"],
+  ] as const;
+  return (
+    <div role="group" aria-label="Affichage du ciel" className="glass flex h-9 items-center rounded-full p-0.5">
+      {options.map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={view === value}
+          onClick={() => onChange(value)}
+          className={`h-8 rounded-full px-3.5 text-xs font-medium transition-colors ${
+            view === value ? "bg-white text-[#0b0618]" : "text-white/75 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

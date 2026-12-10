@@ -54,6 +54,7 @@ function renderNode({
         color="#7dd3fc"
         secondaryColor={secondaryColor}
         selected={selected}
+        details="Palier, domaine Sport, après 5 km"
         dimmed={dimmed}
         showLabel={showLabel}
         labelScale={1}
@@ -79,6 +80,14 @@ describe("StarNode", () => {
       // Assert
       expect(node).toHaveAccessibleName(`10 km, ${label}`);
       expect(node).toHaveAttribute("tabindex", "0");
+    });
+
+    it("décrit ce que montre le dessin autour d'elle", () => {
+      // Act
+      const { node } = renderNode();
+
+      // Assert
+      expect(node).toHaveAccessibleDescription("Palier, domaine Sport, après 5 km");
     });
 
     it("indique si l'étoile est sélectionnée", () => {

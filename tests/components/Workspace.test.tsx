@@ -389,6 +389,100 @@ describe("Workspace", () => {
     });
   });
 
+  describe("vue en liste", () => {
+    const list = () => screen.getByRole("region", { name: "Liste des paliers" });
+
+    it("remplace le dessin par la liste des paliers et retient ce choix", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Liste" }));
+
+      // Assert
+      expect(screen.getByRole("button", { name: "Liste" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Ciel" })).toHaveAttribute("aria-pressed", "false");
+      expect(screen.queryByRole("group", { name: "Constellations de tes paliers" })).not.toBeInTheDocument();
+      expect(within(list()).getByRole("button", { name: "10 km, Accessible" })).toBeInTheDocument();
+      expect(window.localStorage.getItem("constellation:view")).toBe("list");
+    });
+
+    it("s'ouvre directement sur la liste choisie lors d'une visite précédente", () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+
+      // Act
+      renderWorkspace();
+
+      // Assert
+      expect(list()).toBeInTheDocument();
+    });
+
+    it("revient au dessin du ciel", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Ciel" }));
+
+      // Assert
+      expect(sky()).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Liste des paliers" })).not.toBeInTheDocument();
+    });
+
+    it("s'atteint par le lien d'évitement, qui place le focus sur son titre", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.tab();
+      await user.keyboard("{Enter}");
+
+      // Assert
+      expect(screen.getByRole("link", { name: "Aller à la liste des paliers" })).toHaveAttribute(
+        "href",
+        "#liste-paliers-titre",
+      );
+      expect(screen.getByRole("heading", { level: 2, name: "Liste des paliers" })).toHaveFocus();
+    });
+
+    it("valide un palier depuis sa fenêtre, ouverte sous lui dans la liste", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+      const user = userEvent.setup();
+      renderWorkspace();
+      await user.click(screen.getByRole("button", { name: "10 km, Accessible" }));
+
+      // Act
+      await user.click(
+        within(screen.getByRole("region", { name: "Palier : 10 km" })).getByRole("button", { name: "Valider ce palier" }),
+      );
+
+      // Assert
+      expect(lastSaved()).toMatchObject({ id: STAR_10KM, achievedAt: NOW });
+      expect(within(list()).getByRole("button", { name: "10 km, Atteinte" })).toHaveAttribute("aria-expanded", "true");
+      expect(within(list()).getByRole("button", { name: "Semi-marathon, Accessible" })).toBeInTheDocument();
+    });
+
+    it("ajoute un palier dans un domaine de la liste", async () => {
+      // Arrange
+      window.localStorage.setItem("constellation:view", "list");
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      // Act
+      await user.click(screen.getByRole("button", { name: "Ajouter un palier à Créatif" }));
+
+      // Assert
+      const form = screen.getByRole("dialog", { name: "Nouveau palier" });
+      expect(within(form).getByRole("combobox", { name: "Domaine" })).toHaveValue(DOMAIN_CREATIF);
+    });
+  });
+
   describe("échec de l'enregistrement", () => {
     it("annule la modification à l'écran, affiche l'erreur et recharge les données", async () => {
       // Arrange

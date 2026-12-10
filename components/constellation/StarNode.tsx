@@ -1,16 +1,11 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useId, useState } from "react";
+import { STATUS_LABEL } from "@/lib/constellation/describe";
 import type { LayoutNode } from "@/lib/constellation/layout";
 import { sparklePath } from "@/lib/constellation/shapes";
 import { progressRatio } from "@/lib/constellation/status";
 import type { Star, StarStatus } from "@/lib/constellation/types";
-
-export const STATUS_LABEL: Record<StarStatus, string> = {
-  achieved: "Atteinte",
-  available: "Accessible",
-  locked: "Verrouillée",
-};
 
 interface StarNodeProps {
   node: LayoutNode;
@@ -20,6 +15,8 @@ interface StarNodeProps {
   /** Colour of the second domain for bridge stars. */
   secondaryColor: string | null;
   selected: boolean;
+  /** What the drawing shows around the star, in words (lib/constellation/describe.ts). */
+  details: string;
   dimmed: boolean;
   showLabel: boolean;
   /** Counter-scale applied to the label so it stays readable when zoomed out. */
@@ -62,12 +59,14 @@ export const StarNode = memo(function StarNode({
   color,
   secondaryColor,
   selected,
+  details,
   dimmed,
   showLabel,
   labelScale,
   onSelect,
 }: StarNodeProps) {
   const [hovered, setHovered] = useState(false);
+  const detailsId = useId();
   const major = star.tier === "major";
   const size = major ? 12 : 7;
   const ratio = progressRatio(star);
@@ -85,7 +84,9 @@ export const StarNode = memo(function StarNode({
       role="button"
       tabIndex={0}
       aria-label={`${star.title}, ${STATUS_LABEL[status]}`}
+      aria-describedby={detailsId}
       aria-pressed={selected}
+      data-star-id={star.id}
       onClick={(event) => {
         event.stopPropagation();
         onSelect(star.id);
@@ -103,6 +104,7 @@ export const StarNode = memo(function StarNode({
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
     >
+      <desc id={detailsId}>{details}</desc>
       {status !== "locked" && (
         <circle
           r={size * 3.4}

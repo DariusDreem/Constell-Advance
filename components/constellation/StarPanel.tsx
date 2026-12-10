@@ -2,10 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckIcon, CloseIcon, LockIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { STATUS_LABEL } from "@/lib/constellation/describe";
 import { progressRatio } from "@/lib/constellation/status";
 import type { Domain, Star, StarStatus } from "@/lib/constellation/types";
 import { formatDate, formatGoal, formatNumber, parseNumber } from "@/lib/format";
-import { STATUS_LABEL } from "./StarNode";
 
 interface StarPanelProps {
   star: Star;
@@ -20,6 +20,8 @@ interface StarPanelProps {
   onEdit: () => void;
   onAddAfter: () => void;
   onDelete: () => void;
+  /** Shown inside the list view, under its star, rather than floating over the sky. */
+  inline?: boolean;
 }
 
 /** Small window shown next to a star: status, numeric progress, prerequisites, actions. */
@@ -36,6 +38,7 @@ export function StarPanel({
   onEdit,
   onAddAfter,
   onDelete,
+  inline = false,
 }: StarPanelProps) {
   const [draft, setDraft] = useState(star.currentValue === null ? "" : String(star.currentValue));
   const [invalid, setInvalid] = useState(false);
@@ -71,7 +74,7 @@ export function StarPanel({
 
   return (
     <section
-      role="dialog"
+      role={inline ? "region" : "dialog"}
       aria-label={`Palier : ${star.title}`}
       className="glass flex min-h-0 w-full flex-col rounded-2xl shadow-[0_18px_50px_rgb(0_0_0/0.55)]"
     >

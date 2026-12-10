@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import {
 } from "react";
 import { MinusIcon, PlusIcon, TargetIcon } from "@/components/icons";
 import { useAnimationsStopped } from "@/components/motion/useAnimationsPaused";
+import { describeStar } from "@/lib/constellation/describe";
 import { LAYOUT, polar, wedgePath } from "@/lib/constellation/layout";
 import {
   arrangeSky,
@@ -136,6 +138,7 @@ export function Constellation({
     return map;
   }, [sky]);
 
+  const instructionsId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const sizeRef = useRef({ width: 0, height: 0 });
@@ -319,6 +322,7 @@ export function Constellation({
         ref={svgRef}
         role="group"
         aria-label="Constellations de tes paliers"
+        aria-describedby={instructionsId}
         className="h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
         onPointerMove={handlePointerMove}
         onPointerLeave={() => onFocusDomain(null)}
@@ -617,6 +621,7 @@ export function Constellation({
                           : null
                       }
                       selected={selectedId === node.starId}
+                      details={describeStar(star, domains, stars)}
                       dimmed={!isLit(node.domainId, node.secondaryDomainId)}
                       showLabel={star.tier === "major" || showAllLabels}
                       labelScale={labelScale}
@@ -629,6 +634,11 @@ export function Constellation({
           })}
         </g>
       </svg>
+
+      <p id={instructionsId} className="sr-only">
+        Tab passe d&apos;une étoile à l&apos;autre, Entrée ouvre un palier. La vue en liste donne les
+        mêmes informations.
+      </p>
 
       {popoverStyle && (
         <motion.div
