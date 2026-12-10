@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StarForm, type StarFormRequest } from "../../components/constellation/StarForm";
@@ -10,10 +11,6 @@ import { CROQUIS, DOMAINS, FIVE_KM, STARS, STAR_CROQUIS, TEN_KM } from "../helpe
  * milestone. The star it sends must pass lib/validation.ts (starSchema); errors
  * are announced in an alert.
  *
- * Note: the "Importance" choice and the prerequisite list sit inside <label>
- * elements that hold several controls, which gives the first radio and the
- * first checkbox a wrong accessible name. These tests reach them by position or
- * by their own label, and the defect is left to the accessibility work (lot 5).
  */
 
 const NOW = "2026-12-10T09:00:00.000Z";
@@ -25,7 +22,7 @@ function renderForm(request: StarFormRequest = {}, stars = STARS) {
 }
 
 const titleField = () => screen.getByRole("textbox", { name: "Titre" });
-const tierRadios = () => screen.getAllByRole("radio");
+const tierRadio = (name: "Palier" | "Palier majeur") => screen.getByRole("radio", { name });
 const submitButton = (name = "Créer le palier") => screen.getByRole("button", { name });
 
 describe("StarForm", () => {
@@ -51,7 +48,7 @@ describe("StarForm", () => {
       expect(titleField()).toHaveFocus();
       expect(titleField()).toBeRequired();
       expect(screen.getByRole("combobox", { name: "Domaine" })).toHaveValue(DOMAIN_SPORT);
-      expect(tierRadios()[0]).toBeChecked();
+      expect(tierRadio("Palier")).toBeChecked();
     });
 
     it("n'active la création qu'une fois un titre saisi", async () => {
@@ -76,7 +73,7 @@ describe("StarForm", () => {
       await user.type(titleField(), "  Courir un marathon  ");
       await user.type(screen.getByRole("textbox", { name: /^Description/ }), "Avant mes 30 ans");
       await user.selectOptions(screen.getByRole("combobox", { name: /^Second domaine/ }), "Créatif");
-      await user.click(tierRadios()[1]);
+      await user.click(tierRadio("Palier majeur"));
       await user.click(screen.getByLabelText("5 km"));
       await user.click(submitButton());
 
@@ -305,6 +302,7 @@ describe("StarForm", () => {
       // Assert
       const semi = screen.getByLabelText("Semi-marathon");
       expect(semi).toBeDisabled();
+      expect(semi).toHaveAccessibleDescription("en dépend déjà");
       expect(semi.closest("label")).toHaveAttribute("title", "Ce palier dépend déjà de celui que tu modifies.");
       expect(screen.getByLabelText("Premier croquis")).toBeEnabled();
     });
@@ -319,6 +317,7 @@ describe("StarForm", () => {
       // Assert
       const tenKm = screen.getByLabelText("10 km");
       expect(tenKm).toBeDisabled();
+      expect(tenKm).toHaveAccessibleDescription("pas encore atteint");
       expect(tenKm.closest("label")).toHaveAttribute(
         "title",
         "Ce palier est atteint : ses nouveaux prérequis doivent l'être aussi.",
@@ -335,6 +334,104 @@ describe("StarForm", () => {
         "title",
         "Ce palier dépend déjà de celui que tu modifies.",
       );
+    });
+  });
+
+  describe("accessibilité", () => {
+    it("nomme le choix d'importance et chacune de ses options, décrite par son aspect", () => {
+      // Act
+      renderForm();
+
+      // Assert
+      const importance = screen.getByRole("group", { name: "Importance" });
+      expect(within(importance).getAllByRole("radio")).toEqual([tierRadio("Palier"), tierRadio("Palier majeur")]);
+      expect(tierRadio("Palier")).toHaveAccessibleDescription("Étoile discrète");
+      expect(tierRadio("Palier majeur")).toHaveAccessibleDescription("Grande étoile");
+    });
+
+    it("change d'importance avec les flèches, comme tout groupe de boutons radio", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderForm();
+      await user.click(tierRadio("Palier"));
+
+      // Act
+      await user.keyboard("{ArrowRight}");
+
+      // Assert
+      expect(tierRadio("Palier majeur")).toBeChecked();
+      expect(tierRadio("Palier majeur")).toHaveFocus();
+    });
+
+    it("nomme chaque prérequis par son seul titre, regroupé par domaine, avec la consigne du groupe", () => {
+      // Act
+      renderForm();
+
+      // Assert
+      const prerequisites = screen.getByRole("group", { name: "Prérequis (facultatif)" });
+      expect(prerequisites).toHaveAccessibleDescription("Le palier reste verrouillé tant qu'ils ne sont pas atteints.");
+      const sport = within(prerequisites).getByRole("group", { name: "Sport" });
+      expect(within(sport).getAllByRole("checkbox").map((box) => box.getAttribute("aria-describedby"))).toHaveLength(3);
+      expect(within(sport).getByRole("checkbox", { name: "5 km" })).toBeInTheDocument();
+      expect(within(prerequisites).getByRole("group", { name: "Créatif" })).toContainElement(
+        screen.getByRole("checkbox", { name: "Premier croquis" }),
+      );
+    });
+
+    it("décrit un prérequis déjà inclus par un autre", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderForm();
+
+      // Act
+      await user.click(screen.getByRole("checkbox", { name: "5 km" }));
+      await user.click(screen.getByRole("checkbox", { name: "10 km" }));
+
+      // Assert
+      expect(screen.getByRole("checkbox", { name: "5 km" })).toHaveAccessibleDescription("inclus via « 10 km »");
+    });
+
+    it("garde le clavier dans la fenêtre : Tab revient au début, Maj+Tab va à la fin", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      renderForm();
+      const close = screen.getByRole("button", { name: "Fermer" });
+      const cancel = screen.getByRole("button", { name: "Annuler" });
+
+      // Act & Assert: the submit button is disabled while the title is empty.
+      cancel.focus();
+      await user.tab();
+      expect(close).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(cancel).toHaveFocus();
+    });
+
+    it("rend le focus au bouton qui l'a ouverte, une fois fermée", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      function Opener() {
+        const [open, setOpen] = useState(false);
+        return (
+          <>
+            <button type="button" onClick={() => setOpen(true)}>
+              Nouveau palier
+            </button>
+            {open && (
+              <StarForm request={{}} domains={DOMAINS} stars={STARS} onSubmit={vi.fn()} onCancel={() => setOpen(false)} />
+            )}
+          </>
+        );
+      }
+      render(<Opener />);
+      await user.click(screen.getByRole("button", { name: "Nouveau palier" }));
+      expect(titleField()).toHaveFocus();
+
+      // Act
+      await user.keyboard("{Escape}");
+
+      // Assert
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Nouveau palier" })).toHaveFocus();
     });
   });
 
