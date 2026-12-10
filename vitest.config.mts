@@ -17,7 +17,8 @@ export default defineConfig({
       reporter: ["text-summary", "html", "cobertura"],
       // Raised step by step towards 80 as tests are added, never lowered.
       // 48: lib/services tested (measured 48.22 %).
-      thresholds: { lines: 48 },
+      // 52: lib/actions, data, format, validation and demo tested (measured 52.63 %).
+      thresholds: { lines: 52 },
     },
   },
 });

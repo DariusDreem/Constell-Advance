@@ -1,0 +1,229 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { signIn, signOut, signUp } from "../../lib/actions/auth";
+import { NOT_CONFIGURED, type AuthState } from "../../lib/actions/types";
+
+/*
+ * lib/actions/auth.ts: sign in, sign up and sign out on the site. Supabase
+ * Auth and the Next.js request helpers are replaced; what is tested is what
+ * the form shows and where the user is sent.
+ */
+
+/** Next.js's redirect() throws to stop the action (bundled docs: functions/redirect.md). */
+class Redirected extends Error {
+  constructor(readonly url: string) {
+    super(`NEXT_REDIRECT ${url}`);
+  }
+}
+
+const navigation = vi.hoisted(() => ({
+  redirect: vi.fn((url: string): never => {
+    throw new Redirected(url);
+  }),
+}));
+vi.mock("next/navigation", () => navigation);
+
+const requestHeaders = vi.hoisted(() => ({ origin: null as string | null }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(requestHeaders.origin ? { origin: requestHeaders.origin } : {}),
+}));
+
+const auth = vi.hoisted(() => ({
+  signInWithPassword: vi.fn(),
+  signUp: vi.fn(),
+  signOut: vi.fn(),
+}));
+const supabaseServer = vi.hoisted(() => ({ configured: true }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => (supabaseServer.configured ? { auth } : null),
+}));
+
+const EMPTY: AuthState = { error: null, notice: null };
+const WRONG_CREDENTIALS = "Email ou mot de passe incorrect.";
+
+function form(email: string, password: string): FormData {
+  const data = new FormData();
+  data.set("email", email);
+  data.set("password", password);
+  return data;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  supabaseServer.configured = true;
+  requestHeaders.origin = "https://constellation.example";
+});
+
+describe("signIn", () => {
+  it("connecte l'utilisateur et l'envoie sur son ciel", async () => {
+    // Arrange
+    auth.signInWithPassword.mockResolvedValue({ error: null });
+
+    // Act
+    const attempt = signIn(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    await expect(attempt).rejects.toBeInstanceOf(Redirected);
+    expect(navigation.redirect).toHaveBeenCalledWith("/");
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({
+      email: "alice@exemple.fr",
+      password: "motdepasse",
+    });
+  });
+
+  it("refuse un formulaire invalide sans interroger Supabase", async () => {
+    // Act
+    const state = await signIn(EMPTY, form("pas-un-email", "court"));
+
+    // Assert
+    expect(state).toEqual({ error: WRONG_CREDENTIALS, notice: null });
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("donne le même message pour un email inconnu et un mauvais mot de passe", async () => {
+    // Arrange: one message only, so the form never tells which accounts exist.
+    auth.signInWithPassword.mockResolvedValue({
+      error: { code: "invalid_credentials", message: "Invalid login credentials" },
+    });
+
+    // Act
+    const state = await signIn(EMPTY, form("alice@exemple.fr", "mauvais-mdp"));
+
+    // Assert
+    expect(state).toEqual({ error: WRONG_CREDENTIALS, notice: null });
+    expect(navigation.redirect).not.toHaveBeenCalled();
+  });
+
+  it("explique qu'il faut d'abord confirmer son email", async () => {
+    // Arrange
+    auth.signInWithPassword.mockResolvedValue({ error: { code: "email_not_confirmed" } });
+
+    // Act
+    const state = await signIn(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(state.error).toBe(
+      "Ton email n'est pas encore confirmé : ouvre le lien reçu à l'inscription.",
+    );
+  });
+
+  it("prévient quand Supabase n'est pas configuré", async () => {
+    // Arrange
+    supabaseServer.configured = false;
+
+    // Act
+    const state = await signIn(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(state).toEqual({ error: NOT_CONFIGURED, notice: null });
+  });
+});
+
+describe("signUp", () => {
+  it("crée le compte et demande d'ouvrir le lien de confirmation", async () => {
+    // Arrange
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
+
+    // Act
+    const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(state).toEqual({
+      error: null,
+      notice: "Compte créé. Ouvre le lien reçu par email pour l'activer, puis connecte-toi.",
+    });
+    expect(auth.signUp).toHaveBeenCalledWith({
+      email: "alice@exemple.fr",
+      password: "motdepasse",
+      options: { emailRedirectTo: "https://constellation.example/auth/callback" },
+    });
+  });
+
+  it("connecte directement quand Supabase ne demande pas de confirmation", async () => {
+    // Arrange
+    auth.signUp.mockResolvedValue({ data: { session: { access_token: "…" } }, error: null });
+
+    // Act
+    const attempt = signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    await expect(attempt).rejects.toBeInstanceOf(Redirected);
+    expect(navigation.redirect).toHaveBeenCalledWith("/");
+  });
+
+  it("n'indique pas d'adresse de retour quand la requête n'a pas d'origine", async () => {
+    // Arrange
+    requestHeaders.origin = null;
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
+
+    // Act
+    await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(auth.signUp).toHaveBeenCalledWith(expect.objectContaining({ options: undefined }));
+  });
+
+  it.each([
+    ["un email invalide", "alice", "motdepasse"],
+    ["un mot de passe de moins de 8 caractères", "alice@exemple.fr", "court"],
+    ["un mot de passe de plus de 72 caractères", "alice@exemple.fr", "x".repeat(73)],
+  ])("refuse %s sans interroger Supabase", async (_label, email, password) => {
+    // Act
+    const state = await signUp(EMPTY, form(email, password));
+
+    // Assert
+    expect(state).toEqual({
+      error: "Entre un email valide et un mot de passe d'au moins 8 caractères.",
+      notice: null,
+    });
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it("renvoie un message générique quand Supabase refuse l'inscription", async () => {
+    // Arrange
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: { code: "weak_password" } });
+
+    // Act
+    const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(state).toEqual({
+      error: "L'inscription a échoué. Vérifie ton email et réessaie.",
+      notice: null,
+    });
+  });
+
+  it("prévient quand Supabase n'est pas configuré", async () => {
+    // Arrange
+    supabaseServer.configured = false;
+
+    // Act
+    const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(state).toEqual({ error: NOT_CONFIGURED, notice: null });
+  });
+});
+
+describe("signOut", () => {
+  it("ferme la session et renvoie à l'accueil", async () => {
+    // Act
+    const attempt = signOut();
+
+    // Assert
+    await expect(attempt).rejects.toBeInstanceOf(Redirected);
+    expect(auth.signOut).toHaveBeenCalledOnce();
+    expect(navigation.redirect).toHaveBeenCalledWith("/");
+  });
+
+  it("renvoie à l'accueil même sans Supabase", async () => {
+    // Arrange
+    supabaseServer.configured = false;
+
+    // Act
+    const attempt = signOut();
+
+    // Assert
+    await expect(attempt).rejects.toBeInstanceOf(Redirected);
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+});
