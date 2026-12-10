@@ -84,7 +84,7 @@ export function DomainEditor({
             aria-checked={color === swatch}
             aria-label={`Couleur ${swatch}`}
             onClick={() => setColor(swatch)}
-            className="h-5 w-5 rounded-full transition-transform hover:scale-110"
+            className="h-5 w-5 rounded-full transition-transform hover:scale-110 motion-reduce:transition-none"
             style={{
               background: swatch,
               boxShadow: color === swatch ? `0 0 0 2px #04020b, 0 0 0 3.5px ${swatch}` : "none",

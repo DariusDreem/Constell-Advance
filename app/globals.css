@@ -219,3 +219,26 @@ select.field option {
 .star-node:focus-visible .star-shape {
   transform: scale(1.25);
 }
+
+/* ---- Reduced motion ----
+   The visitor asked their system for less motion (WCAG 2.3.3, RGAA 13.8):
+   nothing moves on its own any more, movements become instant, fades stay.
+   tests/styles.test.ts checks that every animation of this file is listed here. */
+@media (prefers-reduced-motion: reduce) {
+  .halo-achieved,
+  .thread,
+  .spin-slow,
+  .disk-flow {
+    animation: none;
+  }
+  /* Frozen halfway through its breathing, so an available star keeps its glow. */
+  .halo-available {
+    animation: none;
+    opacity: 0.3;
+  }
+  /* The panel and the hovered star still change, without sliding or growing. */
+  .sidebar,
+  .star-node .star-shape {
+    transition: none;
+  }
+}
