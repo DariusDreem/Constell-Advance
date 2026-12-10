@@ -3,8 +3,9 @@ import { audit, waitForSky } from "./helpers";
 
 /*
  * Automatic accessibility audit (axe-core, WCAG 2.2 A and AA) of each page and
- * of the windows that open over them. axe finds about a third of the problems
- * a person finds: the full RGAA audit, by hand, stays to be done (docs/).
+ * of the windows that open over them. axe only finds part of the problems:
+ * many criteria need a person's judgement, so the full RGAA audit, by hand,
+ * stays to be done (docs/tests-de-bout-en-bout.md).
  */
 
 test.describe("audit axe, WCAG 2.2 A et AA", () => {
