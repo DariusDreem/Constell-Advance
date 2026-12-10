@@ -73,6 +73,34 @@ describe("feuille de style et clavier", () => {
     expect(valueOf(".skip-link", "transform")).toBe("translateY(-200%)");
     expect(valueOf(".skip-link:focus", "transform")).toBe("none");
   });
+
+  it("entoure d'un anneau tout contrôle atteint au clavier, champs compris", () => {
+    // Arrange: the selector list of :where() holds commas, so it is read as one piece.
+    const ring = otherRules.find(
+      (rule) => rule.selectors.join(", ") === ":where(a, button, input, select, textarea, summary, [tabindex]):focus-visible",
+    );
+
+    // Assert
+    expect(ring?.declarations.get("outline")).toMatch(/^2px solid #/);
+    expect(selectorsWith((declarations) => declarations.get("outline") === "none")).toEqual([
+      ".star-node",
+      ".hub-handle",
+      '[tabindex="-1"]:focus',
+    ]);
+  });
+
+  it("montre l'anneau dessiné des étoiles et des centres seulement au focus clavier", () => {
+    // Assert
+    expect(valueOf(".focus-ring", "opacity")).toBe("0");
+    expect(valueOf(":focus-visible > .focus-ring", "opacity")).toBe("1");
+  });
+
+  it("montre les boutons secondaires d'une ligne au survol comme au clavier, sans les retirer de la page", () => {
+    // Assert
+    expect(valueOf(".reveal-on-hover", "opacity")).toBe("0");
+    expect(valueOf(".group:focus-within .reveal-on-hover", "opacity")).toBe("1");
+    expect(selectorsWith((declarations) => declarations.get("display") === "none")).toEqual([]);
+  });
 });
 
 describe.each(Object.entries(BLOCKS))("feuille de style et %s", (_, opening) => {

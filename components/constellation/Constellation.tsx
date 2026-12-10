@@ -20,6 +20,7 @@ import { MinusIcon, PlusIcon, TargetIcon } from "@/components/icons";
 import { useAnimationsStopped } from "@/components/motion/useAnimationsPaused";
 import { describeStar } from "@/lib/constellation/describe";
 import { LAYOUT, polar, wedgePath } from "@/lib/constellation/layout";
+import { SECTOR_LABEL_OPACITY } from "@/lib/constellation/palette";
 import {
   arrangeSky,
   domainAtSkyPoint,
@@ -496,9 +497,9 @@ export function Constellation({
                     named
                       ? canMoveHubs
                         ? hubDrag?.hubId === hub.id && hubDrag.moved
-                          ? "cursor-grabbing outline-none"
-                          : "cursor-grab outline-none"
-                        : "cursor-pointer outline-none"
+                          ? "hub-handle cursor-grabbing"
+                          : "hub-handle cursor-grab"
+                        : "hub-handle cursor-pointer"
                       : undefined
                   }
                   role={named ? "button" : undefined}
@@ -598,6 +599,15 @@ export function Constellation({
                     className="spin-slow"
                   />
                   <circle r={LAYOUT.coreRadius * 0.34} fill="#fff" filter="url(#star-glow)" />
+                  {named && (
+                    <circle
+                      className="focus-ring"
+                      r={LAYOUT.coreRadius + 8}
+                      fill="none"
+                      stroke="#c4b5fd"
+                      strokeWidth="2.5"
+                    />
+                  )}
                   {/* Name of the constellation, like a title above it (clear of every star). */}
                   {named && (
                     <text
@@ -634,7 +644,10 @@ export function Constellation({
                       pointerEvents="none"
                       className="fade font-display uppercase"
                       style={{
-                        opacity: focusDomainId === null ? 0.7 : focusDomainId === domain.id ? 1 : 0.45,
+                        opacity:
+                          focusDomainId === null || focusDomainId === domain.id
+                            ? SECTOR_LABEL_OPACITY.rest
+                            : SECTOR_LABEL_OPACITY.dimmed,
                       }}
                     >
                       {domain.name}

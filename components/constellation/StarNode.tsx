@@ -3,6 +3,7 @@
 import { memo, useId, useState } from "react";
 import { STATUS_LABEL } from "@/lib/constellation/describe";
 import type { LayoutNode } from "@/lib/constellation/layout";
+import { LOCKED_STAR_COLOR, STAR_FILL_OPACITY, STAR_LABEL_OPACITY } from "@/lib/constellation/palette";
 import { sparklePath } from "@/lib/constellation/shapes";
 import { progressRatio } from "@/lib/constellation/status";
 import type { Star, StarStatus } from "@/lib/constellation/types";
@@ -146,8 +147,8 @@ export const StarNode = memo(function StarNode({
       <path
         className="star-shape"
         d={sparklePath(size, major ? 0.17 : 0.22)}
-        fill={status === "locked" ? "#716d8a" : "#fff"}
-        fillOpacity={status === "achieved" ? 1 : status === "available" ? 0.72 : 0.55}
+        fill={status === "locked" ? LOCKED_STAR_COLOR : "#fff"}
+        fillOpacity={STAR_FILL_OPACITY[status]}
         filter={status === "achieved" ? "url(#star-glow)" : undefined}
       />
 
@@ -162,7 +163,7 @@ export const StarNode = memo(function StarNode({
           fontSize={fontSize}
           fontWeight={major ? 600 : 400}
           fill="#fff"
-          fillOpacity={status === "achieved" ? 0.95 : status === "available" ? 0.72 : 0.42}
+          fillOpacity={STAR_LABEL_OPACITY[status]}
           stroke="#05030d"
           strokeOpacity="0.85"
           strokeWidth={3.5 * labelScale}
@@ -177,6 +178,9 @@ export const StarNode = memo(function StarNode({
           ))}
         </text>
       )}
+
+      {/* Shown while the star has the keyboard focus (see .focus-ring in globals.css). */}
+      <circle className="focus-ring" r={size + 7} fill="none" stroke="#c4b5fd" strokeWidth="2" />
 
       {/* Generous transparent target: small stars stay easy to click. */}
       <circle r={Math.max(18, size + 9)} fill="transparent" />

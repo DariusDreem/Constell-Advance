@@ -47,21 +47,21 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
 }
 
+/* Border at 3.5:1 on a panel (WCAG 1.4.11), placeholder at 6.7:1 on the field. */
 .field {
   width: 100%;
   border-radius: 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.38);
   background: rgb(255 255 255 / 0.05);
   padding: 0.5rem 0.7rem;
   font-size: 0.875rem;
   color: #fff;
-  outline: none;
   transition:
     border-color 0.2s,
     background 0.2s;
 }
 .field::placeholder {
-  color: rgb(255 255 255 / 0.32);
+  color: rgb(255 255 255 / 0.6);
 }
 .field:focus {
   border-color: rgb(196 165 255 / 0.7);
@@ -134,6 +134,32 @@ select.field option {
 }
 .skip-link:focus {
   transform: none;
+}
+
+/* One visible ring for every control reached with the keyboard (WCAG 2.4.7,
+   RGAA 10.7): light violet, 8.5:1 on the sky. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
+}
+
+/* The stars and centres of the sky (SVG groups) draw their own ring, a circle
+   around them, instead of a box around everything they contain. */
+.star-node,
+.hub-handle {
+  outline: none;
+}
+.focus-ring {
+  opacity: 0;
+  pointer-events: none;
+}
+:focus-visible > .focus-ring {
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  .focus-ring {
+    stroke: Highlight;
+  }
 }
 
 /* Areas reached by a skip link take the focus without a ring around them. */
@@ -249,7 +275,6 @@ select.field option {
 
 .star-node {
   cursor: pointer;
-  outline: none;
 }
 .star-node .star-shape {
   transform-box: fill-box;

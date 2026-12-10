@@ -90,6 +90,16 @@ describe("StarNode", () => {
       expect(node).toHaveAccessibleDescription("Palier, domaine Sport, après 5 km");
     });
 
+    it("porte son propre anneau de focus, montré par la feuille de style au focus clavier", () => {
+      // Act
+      const { node } = renderNode();
+
+      // Assert: a direct child, as « :focus-visible > .focus-ring » expects, around the star.
+      const ring = node.querySelector(":scope > .focus-ring");
+      expect(ring).not.toBeNull();
+      expect(ring).toHaveAttribute("fill", "none");
+    });
+
     it("indique si l'étoile est sélectionnée", () => {
       // Act
       renderNode({ selected: true });
@@ -212,9 +222,10 @@ describe("StarNode", () => {
       // Act
       renderNode({ status: "locked" });
 
-      // Assert
+      // Assert: grey, but fully opaque so that it stays visible (3:1, see tests/contrast.test.ts).
       expect(document.querySelector('circle[fill^="url(#halo-"]')).toBeNull();
       expect(document.querySelector("path")).toHaveAttribute("fill", "#716d8a");
+      expect(document.querySelector("path")).toHaveAttribute("fill-opacity", "1");
     });
 
     it("brille d'un halo blanc quand elle est atteinte", () => {

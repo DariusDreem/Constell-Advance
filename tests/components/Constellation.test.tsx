@@ -446,6 +446,7 @@ describe("Constellation", () => {
 
       // Assert
       expect(hubHandle("Vie pro")).toHaveAccessibleName("Centre Vie pro : zoomer dessus");
+      expect(hubHandle("Vie pro").querySelector(":scope > .focus-ring")).not.toBeNull();
       expect(onZoomHub.mock.calls).toEqual([[MAIN_HUB_ID], [HUB_ALICE]]);
       expect(onSelect).not.toHaveBeenCalled();
     });
