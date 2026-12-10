@@ -57,13 +57,14 @@ migrations : un centre ne peut pas être créé tant que `0002` n'a pas été ex
 
 ## Commandes
 
-| Commande            | Rôle                                                 |
-| ------------------- | ---------------------------------------------------- |
-| `npm run dev`       | Serveur de développement                             |
-| `npm run build`     | Compilation de production                            |
-| `npm run lint`      | ESLint                                               |
-| `npm run typecheck` | Vérification des types TypeScript                    |
-| `npm test`          | Tests du placement, des états et de l'API (Vitest)   |
+| Commande                | Rôle                                                          |
+| ----------------------- | ------------------------------------------------------------- |
+| `npm run dev`           | Serveur de développement                                      |
+| `npm run build`         | Compilation de production                                     |
+| `npm run lint`          | ESLint                                                        |
+| `npm run typecheck`     | Vérification des types TypeScript                             |
+| `npm test`              | Tests du code serveur et des composants React (Vitest)        |
+| `npm run test:coverage` | Les mêmes tests avec la couverture (seuil : 80 % des lignes)  |
 
 ## API REST
 
@@ -358,6 +359,10 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
   (`services/`), avec une base Supabase simulée en mémoire qui applique la row level security
   (`helpers/fake-supabase.ts`), Server Actions du site (`actions/`), lecture du ciel (`data`),
   formats (`format`), schémas de validation (`validation`) et ciel de démonstration (`demo`).
+  Les composants React (`components/`, fichiers `*.test.tsx`) sont rendus dans un navigateur
+  simulé (jsdom) avec Testing Library et pilotés comme un utilisateur, souris et clavier ; ce
+  qui manque à jsdom (taille du ciel, canvas, capture du pointeur) est simulé dans
+  `helpers/browser.ts` et `setup/dom.ts`.
 
 ## Règles de placement
 
