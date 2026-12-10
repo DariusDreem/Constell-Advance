@@ -47,6 +47,26 @@ describe("AuthForm", () => {
       expect(screen.getByRole("link", { name: "Constellation, accueil" })).toHaveAttribute("href", "/");
     });
 
+    it("place le formulaire dans la zone principale, où mène le lien « Aller au contenu »", () => {
+      // Act
+      render(<AuthForm mode="login" configured />);
+
+      // Assert
+      expect(screen.getByRole("main")).toHaveAttribute("id", "contenu");
+      expect(screen.getByRole("main")).toHaveAttribute("tabindex", "-1");
+    });
+
+    it("propose de mettre les animations du fond en pause", () => {
+      // Act
+      render(<AuthForm mode="login" configured />);
+
+      // Assert
+      expect(screen.getByRole("button", { name: "Mettre les animations en pause" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    });
+
     it("envoie l'email et le mot de passe saisis à l'action signIn", async () => {
       // Arrange
       render(<AuthForm mode="login" configured />);

@@ -62,6 +62,19 @@ const otherRules = rulesOf(outside);
 const selectorsWith = (test: (declarations: Map<string, string>) => boolean) =>
   otherRules.filter((rule) => test(rule.declarations)).flatMap((rule) => rule.selectors);
 
+/** The value of `property` in the rule for `selector`, outside the two blocks. */
+const valueOf = (selector: string, property: string) =>
+  otherRules.find((rule) => rule.selectors.includes(selector))?.declarations.get(property);
+
+describe("feuille de style et clavier", () => {
+  it("cache les liens d'évitement au-dessus de la page jusqu'à ce qu'ils reçoivent le focus", () => {
+    // Assert
+    expect(valueOf(".skip-link", "position")).toBe("fixed");
+    expect(valueOf(".skip-link", "transform")).toBe("translateY(-200%)");
+    expect(valueOf(".skip-link:focus", "transform")).toBe("none");
+  });
+});
+
 describe.each(Object.entries(BLOCKS))("feuille de style et %s", (_, opening) => {
   const start = css.indexOf(opening);
   const rules = start >= 0 ? rulesOf(blockAt(start).body) : [];

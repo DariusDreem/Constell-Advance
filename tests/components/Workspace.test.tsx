@@ -112,6 +112,17 @@ describe("Workspace", () => {
   });
 
   describe("écran", () => {
+    it("place le ciel dans la zone principale, sous un titre, où mène le lien « Aller au contenu »", () => {
+      // Act
+      renderWorkspace();
+
+      // Assert
+      const main = screen.getByRole("main");
+      expect(main).toHaveAttribute("id", "contenu");
+      expect(main).toHaveAttribute("tabindex", "-1");
+      expect(within(main).getByRole("heading", { level: 1, name: "Ton ciel de paliers" })).toBeInTheDocument();
+    });
+
     it("présente la démonstration avec un lien d'inscription", () => {
       // Act
       renderWorkspace(DEMO);

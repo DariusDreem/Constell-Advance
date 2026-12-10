@@ -116,6 +116,31 @@ select.field option {
   background: rgb(251 113 133 / 0.14);
 }
 
+/* ---- Keyboard access ---- */
+
+/* Skip links: hidden above the page until they receive the focus (RGAA 12.7). */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0b0618;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* Areas reached by a skip link take the focus without a ring around them. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* Thin, discreet scrollbars inside panels. */
 .scroll-thin {
   scrollbar-width: thin;

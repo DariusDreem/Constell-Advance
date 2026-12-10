@@ -302,7 +302,8 @@ export function Workspace({
         onResetPlacement={resetPlacement}
       />
 
-      <main className="relative min-w-0 flex-1">
+      <main id="contenu" tabIndex={-1} className="relative min-w-0 flex-1">
+        <h1 className="sr-only">Ton ciel de paliers</h1>
         <Constellation
           hubs={hubs}
           zoomRequest={zoomRequest}
