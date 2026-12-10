@@ -16,6 +16,7 @@ import { deleteHub, placeHubs, resetHubPlacement, saveHub } from "@/lib/actions/
 import { deleteStar, saveStar } from "@/lib/actions/stars";
 import type { ActionResult } from "@/lib/actions/types";
 import type { DomainPlacement } from "@/lib/constellation/arrange";
+import { describeChange } from "@/lib/constellation/describe";
 import { applyProgress, computeStatuses } from "@/lib/constellation/status";
 import { MAIN_HUB_ID } from "@/lib/constellation/sky";
 import type { Domain, Hub, HubPlacement, Star } from "@/lib/constellation/types";
@@ -78,6 +79,8 @@ export function Workspace({
   const [focusDomainId, setFocusDomainId] = useState<string | null>(null);
   const [form, setForm] = useState<StarFormRequest | null>(null);
   const [error, setError] = useState<string | null>(loadError);
+  // Read by screen readers after each change to a star (role="status" below).
+  const [announcement, setAnnouncement] = useState("");
   const [view, setView] = useSkyView();
   // Bumped by the skip link « Aller à la liste des paliers »: focuses the list's heading.
   const [listFocus, setListFocus] = useState(0);
@@ -114,11 +117,11 @@ export function Workspace({
   const commitStar = useCallback(
     (star: Star) => {
       const before = stars;
-      setStars(
-        stars.some((other) => other.id === star.id)
-          ? stars.map((other) => (other.id === star.id ? star : other))
-          : [...stars, star],
-      );
+      const after = stars.some((other) => other.id === star.id)
+        ? stars.map((other) => (other.id === star.id ? star : other))
+        : [...stars, star];
+      setStars(after);
+      setAnnouncement(describeChange(before, after, star.id));
       void persist(
         () => saveStar(star),
         () => setStars(before),
@@ -129,15 +132,15 @@ export function Workspace({
 
   const removeStar = (id: string) => {
     const before = stars;
-    setStars(
-      stars
-        .filter((star) => star.id !== id)
-        .map((star) =>
-          star.prerequisiteIds.includes(id)
-            ? { ...star, prerequisiteIds: star.prerequisiteIds.filter((other) => other !== id) }
-            : star,
-        ),
-    );
+    const after = stars
+      .filter((star) => star.id !== id)
+      .map((star) =>
+        star.prerequisiteIds.includes(id)
+          ? { ...star, prerequisiteIds: star.prerequisiteIds.filter((other) => other !== id) }
+          : star,
+      );
+    setStars(after);
+    setAnnouncement(describeChange(before, after, id));
     setSelectedId(null);
     void persist(
       () => deleteStar(id),
@@ -449,6 +452,10 @@ export function Workspace({
             onCancel={() => setForm(null)}
           />
         )}
+
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
 
         {error && (
           <div

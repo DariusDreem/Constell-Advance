@@ -1,5 +1,5 @@
 import { formatNumber } from "@/lib/format";
-import { computeAncestors } from "./status";
+import { computeAncestors, computeStatuses } from "./status";
 import { hubIdOf, MAIN_HUB_ID, MAIN_HUB_NAME } from "./sky";
 import type { Domain, Hub, Star, StarStatus } from "./types";
 
@@ -84,4 +84,46 @@ export function listSky(hubs: Hub[], domains: Domain[], stars: Star[]): ListedHu
     });
   }
   return groups.filter((group) => group.domains.length > 0);
+}
+
+/** "1 palier débloqué : Semi-marathon." */
+function listStars(titles: string[], singular: string, plural: string): string | null {
+  if (titles.length === 0) return null;
+  const count = titles.length === 1 ? `1 palier ${singular}` : `${titles.length} paliers ${plural}`;
+  return `${count} : ${titles.join(", ")}.`;
+}
+
+/**
+ * The sentence a screen reader hears once a star was created, changed or
+ * deleted (`before` and `after` are the whole sky): what happened to it, and
+ * which stars it unlocked or locked again. The drawing shows it with colours
+ * and lines that cannot be heard.
+ * "« 10 km » atteint. 1 palier débloqué : Semi-marathon."
+ */
+export function describeChange(before: Star[], after: Star[], id: string): string {
+  const old = before.find((star) => star.id === id);
+  const next = after.find((star) => star.id === id);
+  if (!next) return old ? `« ${old.title} » supprimé.` : "";
+  const name = `« ${next.title} »`;
+
+  let sentence: string;
+  if (!old) sentence = `${name} créé.`;
+  else if (old.currentValue !== next.currentValue && next.targetValue !== null) {
+    const reached = old.achievedAt === null && next.achievedAt !== null;
+    sentence = `${name} : ${describeGoal(next)}${reached ? ", atteint." : "."}`;
+  } else if (old.achievedAt === null && next.achievedAt !== null) sentence = `${name} atteint.`;
+  else if (old.achievedAt !== null && next.achievedAt === null) sentence = `${name} n'est plus atteint.`;
+  else sentence = `${name} enregistré.`;
+
+  const was = computeStatuses(before);
+  const now = computeStatuses(after);
+  const changed = (from: string, to: string) =>
+    after.filter((star) => star.id !== id && was.get(star.id) === from && now.get(star.id) === to).map((star) => star.title);
+  return [
+    sentence,
+    listStars(changed("locked", "available"), "débloqué", "débloqués"),
+    listStars(changed("available", "locked"), "de nouveau verrouillé", "de nouveau verrouillés"),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

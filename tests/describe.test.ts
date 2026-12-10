@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { describeGoal, describeStar, listSky } from "../lib/constellation/describe";
+import { describeChange, describeGoal, describeStar, listSky } from "../lib/constellation/describe";
 import { MAIN_HUB_ID } from "../lib/constellation/sky";
 import type { Hub } from "../lib/constellation/types";
-import { HUB_ALICE, STAR_10KM, STAR_5KM } from "./helpers/sky-fixtures";
-import { CREATIF, CROQUIS, DOMAINS, FIVE_KM, SEMI, SPORT, STARS, TEN_KM, domain, star } from "./helpers/sky-model";
+import { ACHIEVED_AT, HUB_ALICE, STAR_10KM, STAR_5KM, STAR_SEMI } from "./helpers/sky-fixtures";
+import {
+  CREATIF,
+  CROQUIS,
+  DOMAINS,
+  FIVE_KM,
+  SEMI,
+  SPORT,
+  STAR_CROQUIS,
+  STARS,
+  TEN_KM,
+  domain,
+  star,
+} from "./helpers/sky-model";
 
 /*
  * lib/constellation/describe.ts: the sky in words, for screen readers and for
@@ -132,5 +144,71 @@ describe("listSky", () => {
   it("ne liste rien pour un ciel sans domaine", () => {
     // Act & Assert
     expect(listSky([], [], [])).toEqual([]);
+  });
+});
+
+describe("describeChange", () => {
+  const replace = (changed: typeof TEN_KM) => STARS.map((other) => (other.id === changed.id ? changed : other));
+
+  it("annonce un palier atteint et ceux qu'il débloque", () => {
+    // Arrange
+    const after = replace({ ...TEN_KM, achievedAt: ACHIEVED_AT });
+
+    // Act & Assert
+    expect(describeChange(STARS, after, STAR_10KM)).toBe("« 10 km » atteint. 1 palier débloqué : Semi-marathon.");
+  });
+
+  it("annonce une validation annulée et les paliers verrouillés de nouveau", () => {
+    // Arrange
+    const after = replace({ ...FIVE_KM, achievedAt: null });
+
+    // Act & Assert
+    expect(describeChange(STARS, after, STAR_5KM)).toBe(
+      "« 5 km » n'est plus atteint. 1 palier de nouveau verrouillé : 10 km.",
+    );
+  });
+
+  it("met au pluriel quand plusieurs paliers sont débloqués", () => {
+    // Arrange
+    const croquisAfter10 = { ...CROQUIS, prerequisiteIds: [STAR_10KM] };
+    const before = [FIVE_KM, TEN_KM, SEMI, croquisAfter10];
+    const after = [FIVE_KM, { ...TEN_KM, achievedAt: ACHIEVED_AT }, SEMI, croquisAfter10];
+
+    // Act & Assert
+    expect(describeChange(before, after, STAR_10KM)).toBe(
+      "« 10 km » atteint. 2 paliers débloqués : Semi-marathon, Premier croquis.",
+    );
+  });
+
+  it("annonce une progression chiffrée, et le palier atteint quand elle touche le but", () => {
+    // Arrange
+    const savings = { ...CROQUIS, targetValue: 10, currentValue: 2, unit: "km" };
+    const before = [FIVE_KM, TEN_KM, SEMI, savings];
+
+    // Act & Assert
+    expect(describeChange(before, [FIVE_KM, TEN_KM, SEMI, { ...savings, currentValue: 7.5 }], STAR_CROQUIS)).toBe(
+      "« Premier croquis » : 7,5 sur 10 km.",
+    );
+    expect(
+      describeChange(
+        before,
+        [FIVE_KM, TEN_KM, SEMI, { ...savings, currentValue: 10, achievedAt: ACHIEVED_AT }],
+        STAR_CROQUIS,
+      ),
+    ).toBe("« Premier croquis » : 10 sur 10 km, atteint.");
+  });
+
+  it("annonce un palier créé, enregistré ou supprimé", () => {
+    // Act & Assert
+    expect(describeChange([FIVE_KM], [FIVE_KM, TEN_KM], STAR_10KM)).toBe("« 10 km » créé.");
+    expect(describeChange(STARS, replace({ ...TEN_KM, title: "10 km route" }), STAR_10KM)).toBe(
+      "« 10 km route » enregistré.",
+    );
+    expect(describeChange(STARS, [FIVE_KM, TEN_KM, CROQUIS], STAR_SEMI)).toBe("« Semi-marathon » supprimé.");
+  });
+
+  it("ne dit rien d'un palier inconnu", () => {
+    // Act & Assert
+    expect(describeChange(STARS, STARS, "inconnu")).toBe("");
   });
 });

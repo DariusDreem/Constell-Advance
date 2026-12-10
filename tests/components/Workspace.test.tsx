@@ -275,6 +275,8 @@ describe("Workspace", () => {
       expect(lastSaved()).toMatchObject({ id: STAR_10KM, achievedAt: NOW });
       expect(starButton("10 km, Atteinte")).toBeInTheDocument();
       expect(starButton("Semi-marathon, Accessible")).toBeInTheDocument();
+      // What the colours show is also read aloud.
+      expect(screen.getByRole("status")).toHaveTextContent("« 10 km » atteint. 1 palier débloqué : Semi-marathon.");
     });
 
     it("annule la validation d'un palier atteint", async () => {
@@ -351,6 +353,7 @@ describe("Workspace", () => {
       await user.click(screen.getByRole("button", { name: "Supprimer ?" }));
 
       // Assert
+      expect(screen.getByRole("status")).toHaveTextContent("« 10 km » supprimé.");
       expect(server.deleteStar).toHaveBeenCalledWith(STAR_10KM);
       expect(within(sky()).queryByRole("button", { name: /^10 km/ })).not.toBeInTheDocument();
       expect(starButton("Semi-marathon, Accessible")).toBeInTheDocument();
