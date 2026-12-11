@@ -43,6 +43,7 @@ describe("AuthForm", () => {
       expect(screen.getByLabelText("Email")).toBeRequired();
       expect(screen.getByLabelText("Mot de passe")).toHaveAttribute("autoComplete", "current-password");
       expect(screen.getByRole("link", { name: "Inscription" })).toHaveAttribute("href", "/register");
+      expect(screen.getByRole("link", { name: "Inscription" })).toHaveClass("link");
       expect(screen.getByRole("link", { name: "Constellation, accueil" })).toHaveAttribute("href", "/");
     });
 
@@ -127,6 +128,7 @@ describe("AuthForm", () => {
       expect(password).toHaveAttribute("minLength", "8");
       expect(password).toHaveAttribute("autoComplete", "new-password");
       expect(screen.getByRole("link", { name: "Connexion" })).toHaveAttribute("href", "/login");
+      expect(screen.getByRole("link", { name: "Connexion" })).toHaveClass("link");
     });
 
     it("envoie le formulaire à l'action signUp et annonce le message de confirmation", async () => {

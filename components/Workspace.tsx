@@ -375,7 +375,7 @@ export function Workspace({
             <p className="glass pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full px-4 py-2 text-xs text-white/75">
               <span className="font-medium text-white">Ciel de démonstration</span>
               <span>Explore librement : rien n&apos;est enregistré.</span>
-              <Link href="/register" className="font-medium text-violet-200 underline-offset-4 hover:underline">
+              <Link href="/register" className="link font-medium text-violet-200">
                 Créer mon ciel
               </Link>
             </p>

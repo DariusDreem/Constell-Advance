@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /*
@@ -93,6 +93,20 @@ describe("feuille de style et clavier", () => {
     // Assert
     expect(valueOf(".focus-ring", "opacity")).toBe("0");
     expect(valueOf(":focus-visible > .focus-ring", "opacity")).toBe("1");
+  });
+
+  it("souligne en permanence les liens placés dans le texte, pas seulement au survol (RGAA 10.6)", () => {
+    // Arrange: every component and page of the site
+    const sources = ["components", "app"].flatMap((folder) =>
+      readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true, encoding: "utf8" })
+        .filter((file) => file.endsWith(".tsx"))
+        .map((file) => readFileSync(new URL(`../${folder}/${file.replaceAll("\\", "/")}`, import.meta.url), "utf8")),
+    );
+
+    // Assert
+    expect(valueOf(".link", "text-decoration-line")).toBe("underline");
+    expect(sources.length).toBeGreaterThan(10);
+    expect(sources.filter((source) => source.includes("hover:underline"))).toEqual([]);
   });
 
   it("montre les boutons secondaires d'une ligne au survol comme au clavier, sans les retirer de la page", () => {
