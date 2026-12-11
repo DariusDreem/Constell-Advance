@@ -64,12 +64,38 @@ L'authentification est confiée à **Supabase Auth**. Après connexion, Supabase
 Le site garde la session dans un cookie (géré par `@supabase/ssr`) ; les applis et scripts
 envoient le jeton d'accès dans l'en-tête `Authorization: Bearer <jeton>`.
 
-**Vérification du JWT, à chaque requête** (`lib/supabase/server.ts`, `getSessionUser`) :
-`supabase.auth.getClaims()` vérifie la **signature** (avec les clés publiques du projet, JWKS,
-quand le projet signe en asymétrique ; sinon en interrogeant Supabase Auth) et l'**expiration**.
-Un jeton altéré, expiré ou absent donne `401` avec l'en-tête `WWW-Authenticate: Bearer`. Seul le
-claim `sub` (identifiant de l'utilisateur) et l'email sont lus ; l'API ne fait confiance à aucun
-identifiant d'utilisateur envoyé dans le corps d'une requête.
+**Vérification du JWT, à chaque requête** (`lib/supabase/jwt.ts`, appelé par `verifySession`
+dans `lib/supabase/server.ts`), avec la bibliothèque `jose`. Elle s'applique au jeton Bearer de
+l'API, au jeton du cookie du site et au proxy : le cookie n'est pas cru sur parole, `getSession()`
+le lit (et le renouvelle s'il a expiré), puis il passe la même vérification.
+
+| Contrôle                    | Règle                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| Algorithme                  | `ES256` seul, celui de la clé ECC P-256 du projet (relevée dans le tableau de bord Supabase le 2026-12-11). `none`, `HS256`, `RS256` ou tout autre algorithme est refusé avant toute recherche de clé |
+| Signature                   | Vérifiée avec la clé publique du projet que désigne `kid`, lue dans la JWKS `<URL du projet>/auth/v1/.well-known/jwks.json` |
+| `iss`                       | Présent et égal à `<URL du projet>/auth/v1` : un jeton d'un autre projet Supabase est refusé |
+| `aud`                       | Présent et égal à `authenticated` : la clé publique `anon` n'est pas un utilisateur          |
+| `exp`                       | Présent et non dépassé                                                                      |
+| `sub`, `role`, `session_id` | Présents ; `role` vaut `authenticated` (ni `anon` ni `service_role`)                        |
+
+Un jeton qui échoue à l'un de ces contrôles donne **401** avec l'en-tête
+`WWW-Authenticate: Bearer`, comme un jeton absent. Seuls `sub` (identifiant de l'utilisateur),
+l'email et `session_id` sont lus ; l'API ne fait confiance à aucun identifiant d'utilisateur
+envoyé dans le corps d'une requête.
+
+- **Clés publiques** : lues une fois, puis gardées 10 minutes. Un `kid` inconnu les fait relire,
+  au plus une fois toutes les 30 secondes, ce qui suit une rotation de clé. Si Supabase ne répond
+  pas (5 secondes au plus), la réponse est **503** et non 401 : le jeton n'est pas en cause.
+- **Révocation** : une clé révoquée dans Supabase peut encore être acceptée jusqu'à 20 minutes
+  (10 minutes de cache chez Supabase, puis 10 minutes dans le serveur). Pour une révocation
+  urgente, redéployer l'application vide le cache du serveur.
+- **Pourquoi pas `getClaims()`** : la fonction de Supabase vérifie la signature et l'expiration,
+  mais ni `iss` ni `aud`, et elle suit l'algorithme annoncé par le jeton (pour `HS256`, elle
+  interroge le serveur Auth). La vérification est donc faite ici, avec des règles écrites.
+
+`tests/security/jwt.test.ts` signe de vrais jetons avec de vraies clés P-256 et vérifie chaque
+règle : chaque refus est attribué au contrôle attendu (algorithme, signature, `iss`, `aud`,
+`exp`…).
 
 **Deuxième vérification, dans la base.** Le même jeton est transmis à PostgREST : PostgreSQL relit
 `auth.uid()` (le `sub`) dans le JWT et applique la row level security. Même si le code de l'API
@@ -458,6 +484,8 @@ adresse) mais ne la bloque pas.
 | Proxy : nonce par requête, politique par type de réponse, session    | `tests/security/proxy.test.ts`       | Automatique         |
 | Matrice : chaque route, page et Server Action a sa ligne, avec les trois rôles ; accès et scope identiques au contrat | `tests/security/matrice.test.ts` | Automatique |
 | Contrat : scope de chaque opération, 401 et 403 décrits sur chaque opération protégée | `tests/openapi.test.ts` | Automatique |
+| Jeton : algorithme `ES256` imposé, signature, `iss`, `aud`, `exp`, `sub`, `role`, `session_id` ; clés indisponibles → 503 ; cookie vérifié comme le jeton Bearer | `tests/security/jwt.test.ts`, `tests/services/session.test.ts`, `tests/security/proxy.test.ts` | Automatique |
+| Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée, la JWKS est joignable depuis Vercel | Preview Vercel avec Supabase : se connecter sur le site, puis appeler `GET /api/v1/sky` avec un jeton | **À exécuter** |
 | Scopes : 403 `insufficient_scope` avant toute lecture, émission, renouvellement, enregistrement unique, refus par la base simulée | `tests/api.test.ts`, `tests/services/session.test.ts`, `tests/security/scopes.test.ts`, `tests/actions/run.test.ts` | Automatique |
 | Migration `0004_token_scopes.sql` exécutée ; un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Projet Supabase, client HTTP | **À exécuter** |
 | Option *Secure password change* de Supabase Auth | Tableau de bord Supabase | **À vérifier** |

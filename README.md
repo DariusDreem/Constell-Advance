@@ -370,6 +370,8 @@ Le détail des mécanismes est dans [docs/securite-api.md](docs/securite-api.md)
 (et pourquoi OpenID Connect n'est pas retenu), matrice des droits par point d'entrée et par rôle,
 Content-Security-Policy et journal des événements de sécurité. En bref :
 
+- chaque jeton est vérifié à chaque requête : algorithme `ES256` imposé, signature avec la clé
+  publique du projet, `iss`, `aud` et `exp` ;
 - chaque utilisateur ne voit et ne modifie que son ciel ; l'objet d'un autre répond **404** ;
 - les pages n'exécutent que les scripts portant le nonce de leur requête ; les pages sont donc
   rendues à chaque requête ;
@@ -395,8 +397,11 @@ Content-Security-Policy et journal des événements de sécurité. En bref :
 - `app/api/v1/` : une route par ressource ; `app/api/docs/` : la documentation interactive.
 - `proxy.ts` : avant chaque page et route de l'API, envoie la Content-Security-Policy avec un nonce
   neuf et rafraîchit la session Supabase (le « middleware » de Next.js 16).
-- `lib/security/` : la Content-Security-Policy (`csp.ts`) et le journal des événements de sécurité
-  (`log.ts`) ; `app/api/csp-report/` reçoit les violations signalées par les navigateurs.
+- `lib/security/` : la Content-Security-Policy (`csp.ts`), le journal des événements de sécurité
+  (`log.ts`) et les scopes de l'API (`scopes.ts`) ; `app/api/csp-report/` reçoit les violations
+  signalées par les navigateurs.
+- `lib/supabase/` : les clients Supabase (`server.ts`), leur configuration (`env.ts`) et la
+  vérification des jetons (`jwt.ts`).
 - `components/motion/` : la préférence « réduire les animations » du visiteur
   (`usePrefersReducedMotion`), le bouton de pause (`AnimationToggle`, `useAnimationsPaused`) et
   `MotionProvider`, qui applique l'un ou l'autre à toutes les animations `motion`.
