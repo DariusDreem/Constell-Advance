@@ -6,8 +6,9 @@ import { API_BASE, buildOpenApiDocument } from "../../lib/api/openapi";
 /*
  * The access matrix of docs/securite-api.md (section 6) must list every entry
  * point of the application, and nothing else: each route handler and method,
- * each page, each Server Action. This test reads the table and the code, so a
- * route added without its row, or a row left after its route is gone, fails CI.
+ * each page, each Server Action, with the scope it needs. This test reads the
+ * table and the code, so a route added without its row, a row left after its
+ * route is gone, or a scope that differs from the code, fails CI.
  */
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -51,6 +52,20 @@ function methodsOf(source: string): string[] {
   return [...methods];
 }
 
+/** Server Actions of the site, by name, and whether each one goes through runAction (a write). */
+function serverActions(): Map<string, boolean> {
+  const actions = new Map<string, boolean>();
+  for (const file of readdirSync(path.join(ROOT, "lib", "actions"))) {
+    const source = readFileSync(path.join(ROOT, "lib", "actions", file), "utf8");
+    if (!source.trimStart().startsWith('"use server"')) continue;
+    for (const part of source.split(/^export async function /m).slice(1)) {
+      const name = /^\w+/.exec(part)?.[0];
+      if (name) actions.set(name, part.includes("runAction("));
+    }
+  }
+  return actions;
+}
+
 /** Every entry point found in the code, written as in the matrix: "GET /api/v1/sky". */
 function entryPointsInCode(): string[] {
   const routes = filesNamed("app", "route.ts").flatMap((file) => {
@@ -58,10 +73,7 @@ function entryPointsInCode(): string[] {
     return methodsOf(source).map((method) => `${method} ${urlOf(path.posix.dirname(file))}`);
   });
   const pages = filesNamed("app", "page.tsx").map((file) => `GET ${urlOf(path.posix.dirname(file))}`);
-  const actions = readdirSync(path.join(ROOT, "lib", "actions"))
-    .map((file) => readFileSync(path.join(ROOT, "lib", "actions", file), "utf8"))
-    .filter((source) => source.trimStart().startsWith('"use server"'))
-    .flatMap((source) => [...source.matchAll(/^export async function (\w+)/gm)].map((match) => `Action ${match[1]}`));
+  const actions = [...serverActions().keys()].map((name) => `Action ${name}`);
   return [...routes, ...pages, ...actions].sort();
 }
 
@@ -110,12 +122,12 @@ describe("matrice des points d'entrée (docs/securite-api.md)", () => {
     expect(repeated).toEqual([]);
   });
 
-  it("donne pour chaque ligne l'accès, la règle de propriété et la réponse des trois rôles", () => {
+  it("donne pour chaque ligne l'accès, le scope, la règle de propriété et la réponse des trois rôles", () => {
     // Arrange
     const rows = matrixRows();
 
     // Act
-    const incomplete = rows.filter((row) => row.cells.length !== 7 || row.cells.some((cell) => cell === ""));
+    const incomplete = rows.filter((row) => row.cells.length !== 8 || row.cells.some((cell) => cell === ""));
     const unknownAccess = rows.filter((row) => !["Public", "Connecté", "Session"].includes(row.cells[2]));
 
     // Assert
@@ -124,27 +136,48 @@ describe("matrice des points d'entrée (docs/securite-api.md)", () => {
     expect(unknownAccess.map((row) => row.entry)).toEqual([]);
   });
 
-  it("couvre chaque opération du contrat OpenAPI, avec le même accès", () => {
+  it("couvre chaque opération du contrat OpenAPI, avec le même accès et le même scope", () => {
     // Arrange
     const doc = buildOpenApiDocument();
+    const root = doc.security as unknown as Record<string, string[]>[];
     const rows = new Map(matrixRows().map((row) => [row.entry, row.cells]));
     const operations = Object.entries(doc.paths).flatMap(([apiPath, item]) =>
-      Object.entries(item as Record<string, { security?: unknown[] }>)
+      Object.entries(item as Record<string, { security?: Record<string, string[]>[] }>)
         .filter(([method]) => HTTP_METHODS.includes(method.toUpperCase()))
-        .map(([method, operation]) => ({
-          entry: `${method.toUpperCase()} ${API_BASE}${apiPath}`,
-          isPublic: Array.isArray(operation.security) && operation.security.length === 0,
-        })),
+        .map(([method, operation]) => {
+          const security = operation.security ?? root;
+          const scopes = [...new Set(security.flatMap((requirement) => Object.values(requirement).flat()))];
+          return {
+            entry: `${method.toUpperCase()} ${API_BASE}${apiPath}`,
+            access: security.length === 0 ? "Public" : "Connecté",
+            scope: scopes.length === 0 ? "—" : scopes.map((scope) => `\`${scope}\``).join(", "),
+          };
+        }),
     );
 
     // Act
-    const mismatched = operations.filter(({ entry, isPublic }) => {
-      const access = rows.get(entry)?.[2];
-      return access !== (isPublic ? "Public" : "Connecté");
+    const mismatched = operations.filter(({ entry, access, scope }) => {
+      const cells = rows.get(entry);
+      return cells?.[2] !== access || cells?.[3] !== scope;
     });
 
     // Assert
     expect(operations.length).toBeGreaterThan(0);
     expect(mismatched.map((operation) => operation.entry)).toEqual([]);
+  });
+
+  it("exige sky:write pour chaque Server Action qui écrit, et aucun scope pour les autres", () => {
+    // Arrange
+    const rows = new Map(matrixRows().map((row) => [row.entry, row.cells]));
+
+    // Act
+    const mismatched = [...serverActions()].filter(([name, writes]) => {
+      const scope = rows.get(`Action ${name}`)?.[3];
+      return scope !== (writes ? "`sky:write`" : "—");
+    });
+
+    // Assert
+    expect(serverActions().size).toBeGreaterThan(0);
+    expect(mismatched.map(([name]) => name)).toEqual([]);
   });
 });

@@ -47,7 +47,9 @@ http://localhost:3000/api/docs.
 2. Dans le projet, ouvre **SQL Editor**, colle le contenu de
    [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) et exécute-le, puis
    fais de même avec [`0002_hubs.sql`](supabase/migrations/0002_hubs.sql) (plusieurs centres)
-   et [`0003_hub_positions.sql`](supabase/migrations/0003_hub_positions.sql) (centres déplaçables).
+   et [`0003_hub_positions.sql`](supabase/migrations/0003_hub_positions.sql) (centres déplaçables),
+   puis [`0004_token_scopes.sql`](supabase/migrations/0004_token_scopes.sql) (scopes des jetons de
+   l'API, vérifiés aussi par la base).
    Sans ces migrations, le site fonctionne sans la fonctionnalité correspondante.
 3. Copie `.env.example` vers `.env.local` et renseigne l'URL du projet et sa clé publique
    (**Project Settings → API**).
@@ -56,7 +58,8 @@ http://localhost:3000/api/docs.
 5. Relance `npm run dev`.
 
 L'API a besoin de Supabase : sans `.env.local`, ses routes répondent **503**. Il lui faut aussi les
-migrations : un centre ne peut pas être créé tant que `0002` n'a pas été exécutée (**503**).
+migrations : un centre ne peut pas être créé tant que `0002` n'a pas été exécutée (**503**), ni un
+jeton limité à la lecture tant que `0004` ne l'a pas été (**503**).
 
 ## Commandes
 
@@ -100,6 +103,13 @@ Deux façons de s'authentifier :
   ne sont alors acceptées que depuis le site lui-même (sinon **403**), pour qu'un autre site ne
   puisse pas agir avec ce cookie.
 
+Deux **scopes** limitent ce qu'un jeton peut faire : `sky:read` (lire son ciel) et `sky:write`
+(créer, modifier, supprimer ; donne aussi `sky:read`). Le paramètre `scope` de
+`POST /api/v1/auth/token` les choisit ; sans lui, le jeton a les deux, comme la session du site. Un
+jeton qui n'a pas le scope d'une opération reçoit **403** `insufficient_scope`, et la base de
+données le refuse aussi : un jeton `sky:read` ne peut pas écrire, même en appelant Supabase
+directement. Le détail est dans [docs/securite-api.md](docs/securite-api.md#scopes).
+
 Les schémas du document OpenAPI sont générés à partir des schémas Zod qui valident les requêtes,
 et un test vérifie que chaque route de `app/api/v1/` y est décrite, avec ses méthodes : le document
 ne peut pas diverger du code. Le contrat est aussi versionné dans `docs/openapi.json`, validé par
@@ -123,7 +133,7 @@ URI relatives à `/api/v1`.
 | Palier                 | Élément                              | `/stars/{id}`                    | `Star`              | Lire, remplacer, supprimer     | `stars`, `star_prerequisites`          |
 | Prérequis              | Lien entre paliers, inclus au palier | champ `prerequisiteIds` du palier | Liste d'UUID       | Lus et écrits avec le palier   | `star_prerequisites`                   |
 | Utilisateur            | Inclus, lecture seule                | champ `user` de `/sky` et du jeton | `User`            | Lire                           | `auth.users` (Supabase Auth)           |
-| Jeton d'accès          | Action (contrôleur)                  | `/auth/token`                    | `Token`             | Émettre, renouveler            | Supabase Auth ; rien n'est stocké par l'API |
+| Jeton d'accès          | Action (contrôleur)                  | `/auth/token`                    | `Token`             | Émettre, renouveler            | Supabase Auth ; l'API n'enregistre que le scope d'un jeton limité (`token_scopes`) |
 | Description de l'API   | Document                             | `/openapi.json`                  | OpenAPI 3.1         | Lire                           | Généré à la compilation                |
 
 ### Attributs des représentations
@@ -186,8 +196,8 @@ celui de l'URI (un `id` dans le corps est ignoré).
 | --------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `HubPlacement`  | Liste (100 au plus) de `{ hubId, x, y }` ; `hubId` est l'UUID d'un centre ou `"main"` (centre principal) ; `x` et `y` entre −1 000 000 et 1 000 000 |
 | `DomainOrder`   | Liste (200 au plus) de `{ id, position, hubId }` ; `hubId` facultatif (omis : centre inchangé)                      |
-| `TokenRequest`  | `grant_type=password` avec `username` (email) et `password` (8 à 72 caractères), ou `grant_type=refresh_token` avec `refresh_token` ; en formulaire ou en JSON |
-| `Token`         | `access_token`, `token_type` (`bearer`), `expires_in` (secondes), `refresh_token`, `user`                           |
+| `TokenRequest`  | `grant_type=password` avec `username` (email) et `password` (8 à 72 caractères), ou `grant_type=refresh_token` avec `refresh_token` ; `scope` facultatif (`sky:read`, `sky:write`, séparés par une espace) ; en formulaire ou en JSON |
+| `Token`         | `access_token`, `token_type` (`bearer`), `expires_in` (secondes), `refresh_token`, `scope` (scopes accordés), `user` |
 
 ### Arbre des URI
 
@@ -216,32 +226,34 @@ JSON.
 ### Table des points d'entrée
 
 Accès : **Public** (sans authentification), **Connecté** (jeton ou cookie du site),
-**Connecté, même site** (jeton, ou cookie seulement depuis le site lui-même).
+**Connecté, même site** (jeton, ou cookie seulement depuis le site lui-même), avec le scope exigé
+(`sky:read` ou `sky:write`). La matrice des droits, rôle par rôle, est dans
+[docs/securite-api.md](docs/securite-api.md#matrice-des-points-dentrée).
 
 | N° | Méthode | URI | Action | Accès | Paramètres | Corps de la requête | Réponse en cas de succès | Erreurs possibles |
 | -- | ------- | --- | ------ | ----- | ---------- | ------------------- | ------------------------ | ----------------- |
 | 1 | GET | `/api/docs` | Afficher la documentation interactive | Public | Aucun | Aucun | 200, page HTML (Swagger UI) | Aucune : page statique |
 | 2 | GET | `/api/v1/openapi.json` | Lire la description OpenAPI de l'API | Public | Aucun | Aucun | 200, document OpenAPI 3.1 (JSON) | Aucune : document statique |
-| 3 | POST | `/api/v1/auth/token` | Obtenir un jeton (email et mot de passe) ou le renouveler | Public | Aucun | `TokenRequest`, en formulaire ou en JSON | 200, `Token` | 400 (identifiants refusés, requête incomplète), 413, 415, 429, 500, 503 |
-| 4 | GET | `/api/v1/sky` | Lire tout le ciel : centres, domaines, paliers et leur statut | Connecté | Aucun | Aucun | 200, `Sky` | 401, 500, 503 |
-| 5 | GET | `/api/v1/hubs` | Lister les centres | Connecté | Aucun | Aucun | 200, `Hub[]` | 401, 500, 503 |
-| 6 | POST | `/api/v1/hubs` | Créer un centre | Connecté, même site | Aucun | `HubCreate` : `name`, `position`, `id` facultatif | 201, `Hub` et en-tête `Location` | 400, 401, 403, 409 (id déjà pris), 413, 415, 500, 503 |
-| 7 | GET | `/api/v1/hubs/{id}` | Lire un centre | Connecté | `id` (chemin, UUID) | Aucun | 200, `Hub` | 400, 401, 404, 500, 503 |
-| 8 | PUT | `/api/v1/hubs/{id}` | Remplacer un centre (nom, ordre) | Connecté, même site | `id` (chemin, UUID) | `HubUpdate` : `name`, `position` | 200, `Hub` | 400, 401, 403, 404, 413, 415, 500, 503 |
-| 9 | DELETE | `/api/v1/hubs/{id}` | Supprimer un centre ; ses domaines reviennent au centre principal | Connecté, même site | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
-| 10 | PUT | `/api/v1/hubs/placement` | Placer des centres à la main | Connecté, même site | Aucun | `HubPlacement` : liste de `{ hubId, x, y }` | 204, sans corps | 400, 401, 403, 413, 415, 500, 503 |
-| 11 | DELETE | `/api/v1/hubs/placement` | Oublier les positions : retour au rangement automatique | Connecté, même site | Aucun | Aucun | 204, sans corps | 401, 403, 500, 503 |
-| 12 | GET | `/api/v1/domains` | Lister les domaines | Connecté | Aucun | Aucun | 200, `Domain[]` | 401, 500, 503 |
-| 13 | POST | `/api/v1/domains` | Créer un domaine | Connecté, même site | Aucun | `DomainCreate` : `name`, `color`, `position`, `hubId` et `id` facultatifs | 201, `Domain` et en-tête `Location` | 400 (dont centre inconnu), 401, 403, 409 (id déjà pris), 413, 415, 500, 503 |
-| 14 | GET | `/api/v1/domains/{id}` | Lire un domaine | Connecté | `id` (chemin, UUID) | Aucun | 200, `Domain` | 400, 401, 404, 500, 503 |
-| 15 | PUT | `/api/v1/domains/{id}` | Remplacer un domaine (nom, couleur, ordre, centre) | Connecté, même site | `id` (chemin, UUID) | `DomainUpdate` : `name`, `color`, `position`, `hubId` facultatif | 200, `Domain` | 400 (dont centre inconnu), 401, 403, 404, 413, 415, 500, 503 |
-| 16 | DELETE | `/api/v1/domains/{id}` | Supprimer un domaine et, en cascade, ses paliers | Connecté, même site | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
-| 17 | PUT | `/api/v1/domains/order` | Réordonner les domaines et changer leur centre | Connecté, même site | Aucun | `DomainOrder` : liste de `{ id, position, hubId }` | 204, sans corps | 400, 401, 403, 413, 415, 500, 503 |
-| 18 | GET | `/api/v1/stars` | Lister les paliers avec leur statut | Connecté | `domainId` (requête, UUID, facultatif), `status` (requête, `achieved`, `available` ou `locked`, facultatif) | Aucun | 200, `Star[]` | 400 (filtre invalide), 401, 500, 503 |
-| 19 | POST | `/api/v1/stars` | Créer un palier avec ses prérequis | Connecté, même site | Aucun | `StarCreate` : tous les champs de `Star` sauf `createdAt` et `status`, `id` facultatif | 201, `Star` et en-tête `Location` | 400 (dont prérequis ou domaine inconnu), 401, 403, 409 (règle métier, id déjà pris), 413, 415, 500, 503 |
-| 20 | GET | `/api/v1/stars/{id}` | Lire un palier | Connecté | `id` (chemin, UUID) | Aucun | 200, `Star` | 400, 401, 404, 500, 503 |
-| 21 | PUT | `/api/v1/stars/{id}` | Remplacer un palier : le modifier, le marquer atteint (`achievedAt`) ou non | Connecté, même site | `id` (chemin, UUID) | `StarUpdate` : tous les champs de `Star` sauf `id`, `createdAt` et `status` | 200, `Star` | 400, 401, 403, 404, 409 (règle métier), 413, 415, 500, 503 |
-| 22 | DELETE | `/api/v1/stars/{id}` | Supprimer un palier et ses liens de prérequis | Connecté, même site | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
+| 3 | POST | `/api/v1/auth/token` | Obtenir un jeton (email et mot de passe) ou le renouveler | Public | Aucun | `TokenRequest`, en formulaire ou en JSON | 200, `Token` | 400 (identifiants refusés, requête incomplète, scope inconnu), 413, 415, 429, 500, 503 |
+| 4 | GET | `/api/v1/sky` | Lire tout le ciel : centres, domaines, paliers et leur statut | Connecté, `sky:read` | Aucun | Aucun | 200, `Sky` | 401, 403, 500, 503 |
+| 5 | GET | `/api/v1/hubs` | Lister les centres | Connecté, `sky:read` | Aucun | Aucun | 200, `Hub[]` | 401, 403, 500, 503 |
+| 6 | POST | `/api/v1/hubs` | Créer un centre | Connecté, même site, `sky:write` | Aucun | `HubCreate` : `name`, `position`, `id` facultatif | 201, `Hub` et en-tête `Location` | 400, 401, 403, 409 (id déjà pris), 413, 415, 500, 503 |
+| 7 | GET | `/api/v1/hubs/{id}` | Lire un centre | Connecté, `sky:read` | `id` (chemin, UUID) | Aucun | 200, `Hub` | 400, 401, 403, 404, 500, 503 |
+| 8 | PUT | `/api/v1/hubs/{id}` | Remplacer un centre (nom, ordre) | Connecté, même site, `sky:write` | `id` (chemin, UUID) | `HubUpdate` : `name`, `position` | 200, `Hub` | 400, 401, 403, 404, 413, 415, 500, 503 |
+| 9 | DELETE | `/api/v1/hubs/{id}` | Supprimer un centre ; ses domaines reviennent au centre principal | Connecté, même site, `sky:write` | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
+| 10 | PUT | `/api/v1/hubs/placement` | Placer des centres à la main | Connecté, même site, `sky:write` | Aucun | `HubPlacement` : liste de `{ hubId, x, y }` | 204, sans corps | 400, 401, 403, 413, 415, 500, 503 |
+| 11 | DELETE | `/api/v1/hubs/placement` | Oublier les positions : retour au rangement automatique | Connecté, même site, `sky:write` | Aucun | Aucun | 204, sans corps | 401, 403, 500, 503 |
+| 12 | GET | `/api/v1/domains` | Lister les domaines | Connecté, `sky:read` | Aucun | Aucun | 200, `Domain[]` | 401, 403, 500, 503 |
+| 13 | POST | `/api/v1/domains` | Créer un domaine | Connecté, même site, `sky:write` | Aucun | `DomainCreate` : `name`, `color`, `position`, `hubId` et `id` facultatifs | 201, `Domain` et en-tête `Location` | 400 (dont centre inconnu), 401, 403, 409 (id déjà pris), 413, 415, 500, 503 |
+| 14 | GET | `/api/v1/domains/{id}` | Lire un domaine | Connecté, `sky:read` | `id` (chemin, UUID) | Aucun | 200, `Domain` | 400, 401, 403, 404, 500, 503 |
+| 15 | PUT | `/api/v1/domains/{id}` | Remplacer un domaine (nom, couleur, ordre, centre) | Connecté, même site, `sky:write` | `id` (chemin, UUID) | `DomainUpdate` : `name`, `color`, `position`, `hubId` facultatif | 200, `Domain` | 400 (dont centre inconnu), 401, 403, 404, 413, 415, 500, 503 |
+| 16 | DELETE | `/api/v1/domains/{id}` | Supprimer un domaine et, en cascade, ses paliers | Connecté, même site, `sky:write` | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
+| 17 | PUT | `/api/v1/domains/order` | Réordonner les domaines et changer leur centre | Connecté, même site, `sky:write` | Aucun | `DomainOrder` : liste de `{ id, position, hubId }` | 204, sans corps | 400, 401, 403, 413, 415, 500, 503 |
+| 18 | GET | `/api/v1/stars` | Lister les paliers avec leur statut | Connecté, `sky:read` | `domainId` (requête, UUID, facultatif), `status` (requête, `achieved`, `available` ou `locked`, facultatif) | Aucun | 200, `Star[]` | 400 (filtre invalide), 401, 403, 500, 503 |
+| 19 | POST | `/api/v1/stars` | Créer un palier avec ses prérequis | Connecté, même site, `sky:write` | Aucun | `StarCreate` : tous les champs de `Star` sauf `createdAt` et `status`, `id` facultatif | 201, `Star` et en-tête `Location` | 400 (dont prérequis ou domaine inconnu), 401, 403, 409 (règle métier, id déjà pris), 413, 415, 500, 503 |
+| 20 | GET | `/api/v1/stars/{id}` | Lire un palier | Connecté, `sky:read` | `id` (chemin, UUID) | Aucun | 200, `Star` | 400, 401, 403, 404, 500, 503 |
+| 21 | PUT | `/api/v1/stars/{id}` | Remplacer un palier : le modifier, le marquer atteint (`achievedAt`) ou non | Connecté, même site, `sky:write` | `id` (chemin, UUID) | `StarUpdate` : tous les champs de `Star` sauf `id`, `createdAt` et `status` | 200, `Star` | 400, 401, 403, 404, 409 (règle métier), 413, 415, 500, 503 |
+| 22 | DELETE | `/api/v1/stars/{id}` | Supprimer un palier et ses liens de prérequis | Connecté, même site, `sky:write` | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
 | 23 | Toutes | `/api/v1/…` (tout autre chemin) | Signaler un chemin inconnu | Public | Aucun | Aucun | Aucune : toujours une erreur | 404 (JSON) |
 
 Sur une URI existante, une méthode non listée reçoit **405** (sans corps) ; `OPTIONS` répond
@@ -270,6 +282,7 @@ Pour une erreur de validation, `errors` liste les champs refusés : `[{ "path": 
 | 400    | `invalid`                | Corps, paramètre ou filtre invalide ; domaine, centre ou prérequis cité qui n'existe pas    |
 | 401    | `unauthenticated`        | Pas de jeton ni de session, jeton invalide ou expiré ; en-tête `WWW-Authenticate: Bearer`   |
 | 403    | `forbidden`              | Écriture envoyée avec le cookie depuis un autre site                                        |
+| 403    | `insufficient_scope`     | Le jeton n'a pas le scope de l'opération ; en-tête `WWW-Authenticate` avec le scope exigé   |
 | 404    | `not_found`              | Aucune ressource de l'utilisateur ne porte cet identifiant, ou chemin inconnu               |
 | 405    | aucun (pas de corps)     | Méthode non prise en charge sur cette URI                                                   |
 | 409    | `conflict`               | Règle métier refusée, ou identifiant déjà utilisé à la création                             |
@@ -280,8 +293,8 @@ Pour une erreur de validation, `errors` liste les champs refusés : `[{ "path": 
 
 `/auth/token` suit le format d'erreur d'OAuth 2.0 (RFC 6749) : `{ "error", "error_description" }`,
 avec `error` parmi `invalid_request`, `invalid_grant` (identifiants ou jeton de rafraîchissement
-refusés), `unsupported_grant_type` et `temporarily_unavailable` (**429** trop de tentatives,
-**503** service indisponible).
+refusés), `unsupported_grant_type`, `invalid_scope` (scope inconnu) et `temporarily_unavailable`
+(**429** trop de tentatives, **503** service indisponible ou scope non enregistré).
 
 ### Règles métier
 

@@ -85,6 +85,7 @@ autre.
 | Politiques réservées au rôle `authenticated` : sans session (rôle `anon`), aucune ligne n'est lisible ni modifiable, même si les privilèges par défaut de Supabase lui ouvrent les tables | mêmes migrations (`for all to authenticated`) |
 | L'objet d'un autre compte répond **404**, comme un objet inexistant : pas d'énumération | `lib/services/*`, matrice de [securite-api.md §6](securite-api.md#6-rôles-et-droits) |
 | L'identifiant de l'URL fait foi, quel que soit le corps envoyé | `app/api/v1/stars/[id]/route.ts` |
+| Scopes `sky:read` et `sky:write` : un jeton limité à la lecture reçoit **403** `insufficient_scope` sur chaque écriture, et la base refuse aussi ses écritures quand Supabase est appelé directement ; le jeton ne peut pas élargir son scope | `lib/api/handler.ts`, `lib/actions/run.ts`, `supabase/migrations/0004_token_scopes.sql`, [securite-api.md §6](securite-api.md#scopes) |
 | Écritures par cookie venues d'un autre site refusées (contrôle de `Origin`) ; Server Actions protégées par Next.js ; cookies `SameSite=Lax` | `lib/api/handler.ts`, [securite-api.md §7](securite-api.md#7-requêtes-venues-dun-autre-site-csrf) |
 | Aucun en-tête CORS : un autre site ne peut pas lire les réponses de l'API depuis un navigateur | absence volontaire (vérifiée dans `next.config.ts`, `proxy.ts`, `app/api`) |
 | Pages de connexion et d'inscription inaccessibles une fois connecté | `proxy.ts` |
