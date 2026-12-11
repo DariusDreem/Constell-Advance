@@ -1,7 +1,11 @@
 import type { Failure, FailureKind, Issue } from "@/lib/services/result";
 
 /** Codes carried by every error response, next to the HTTP status. */
-export type ProblemCode = FailureKind | "payload_too_large" | "unsupported_media_type";
+export type ProblemCode =
+  | FailureKind
+  | "insufficient_scope"
+  | "payload_too_large"
+  | "unsupported_media_type";
 
 const STATUS: Record<FailureKind, number> = {
   invalid: 400,
@@ -42,10 +46,12 @@ export function problem(
   code: ProblemCode,
   detail: string,
   errors?: Issue[],
+  extraHeaders?: Record<string, string>,
 ): Response {
   const headers: Record<string, string> = {
     ...NO_STORE,
     "Content-Type": "application/problem+json",
+    ...extraHeaders,
   };
   if (status === 401) headers["WWW-Authenticate"] = 'Bearer realm="constellation"';
   const body = {

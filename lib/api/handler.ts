@@ -4,6 +4,7 @@ import { connection, type NextRequest } from "next/server";
 import { fail } from "@/lib/services/result";
 import { requireUser, userFromToken, type Session, type SignedIn } from "@/lib/services/session";
 import { logSecurityEvent, requestFacts } from "@/lib/security/log";
+import { formatScope, type Scope } from "@/lib/security/scopes";
 import { idSchema } from "@/lib/validation";
 import { failure, problem } from "./http";
 
@@ -79,13 +80,36 @@ export function handle<P extends Params = Record<string, never>>(
   };
 }
 
-/** Same as `handle`, for routes that need a signed-in user. */
+/**
+ * 403 for a token without the scope an operation needs. The header says which
+ * scope is missing, as RFC 6750 §3.1 asks.
+ */
+function insufficientScope(scope: Scope): Response {
+  return problem(403, "insufficient_scope", `Ce jeton n'a pas le scope ${scope}.`, undefined, {
+    "WWW-Authenticate": `Bearer realm="constellation", error="insufficient_scope", scope="${scope}"`,
+  });
+}
+
+/**
+ * Same as `handle`, for routes that need a signed-in user whose session has
+ * `scope`: sky:read to read the sky, sky:write to change it. The scope is
+ * checked before the route reads its body or the sky.
+ */
 export function authed<P extends Params = Record<string, never>>(
+  scope: Scope,
   run: (request: NextRequest, session: SignedIn, params: P) => Promise<Response>,
 ): Handler<P> {
   return handle<P>(async (request, params) => {
     const session = await authenticate(request);
     if (!session.ok) return failure(session);
+    if (!session.scopes.includes(scope)) {
+      logSecurityEvent("api.scope_refused", requestFacts(request), {
+        userId: session.user.id,
+        required: scope,
+        granted: formatScope(session.scopes),
+      });
+      return insufficientScope(scope);
+    }
     return run(request, session, params);
   });
 }

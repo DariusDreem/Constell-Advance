@@ -37,16 +37,34 @@ export function createTokenClient(accessToken?: string): SupabaseClient | null {
   });
 }
 
+/** What a verified session token says: whose it is, and which Supabase session it belongs to. */
+export interface VerifiedSession {
+  user: AccountUser;
+  /** Claim `session_id`: kept when the token is refreshed, so its scopes are too. */
+  sessionId: string | null;
+}
+
 /**
- * Signed-in user, taken from the verified session token: the cookie session, or
+ * Session taken from the verified session token: the cookie session, or
  * `accessToken` when given (API calls with a bearer token).
  */
+export async function verifySession(
+  supabase: SupabaseClient,
+  accessToken?: string,
+): Promise<VerifiedSession | null> {
+  const { data } = await supabase.auth.getClaims(accessToken);
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
+  return {
+    user: { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" },
+    sessionId: typeof claims.session_id === "string" ? claims.session_id : null,
+  };
+}
+
+/** Signed-in user of the verified session token (see verifySession). */
 export async function getSessionUser(
   supabase: SupabaseClient,
   accessToken?: string,
 ): Promise<AccountUser | null> {
-  const { data } = await supabase.auth.getClaims(accessToken);
-  const claims = data?.claims;
-  if (!claims?.sub) return null;
-  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+  return (await verifySession(supabase, accessToken))?.user ?? null;
 }

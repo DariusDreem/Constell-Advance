@@ -67,7 +67,7 @@ function filterStars(list: SkyView["stars"], request: NextRequest) {
 
 /** GET /{collection} */
 export function listRoute(collection: Collection) {
-  return authed(async (request, session) => {
+  return authed("sky:read", async (request, session) => {
     const result = await readSky(session);
     if (!result.ok) return failure(result);
     const list = result.sky[collection];
@@ -80,7 +80,7 @@ export function listRoute(collection: Collection) {
 /** POST /{collection}: the id may be given (the site makes its own), else the server picks one. */
 export function createRoute(collection: Collection) {
   const { save, prepare, missing } = RESOURCES[collection];
-  return authed(async (request, session) => {
+  return authed("sky:write", async (request, session) => {
     const body = await readBody(request);
     if (!body.ok) return body.response;
     if (!isObject(body.value)) return problem(400, "invalid", NOT_AN_OBJECT);
@@ -96,7 +96,7 @@ export function createRoute(collection: Collection) {
 /** GET /{collection}/{id} */
 export function getRoute(collection: Collection) {
   const { missing } = RESOURCES[collection];
-  return authed<{ id: string }>(async (_request, session, params) => {
+  return authed<{ id: string }>("sky:read", async (_request, session, params) => {
     const id = pathId(params.id);
     if (!id.ok) return id.response;
     const read = await readOne(session, collection, id.id, missing);
@@ -107,7 +107,7 @@ export function getRoute(collection: Collection) {
 /** PUT /{collection}/{id}: replaces an existing item (404 if there is none). */
 export function updateRoute(collection: Collection) {
   const { save, prepare, missing } = RESOURCES[collection];
-  return authed<{ id: string }>(async (request, session, params) => {
+  return authed<{ id: string }>("sky:write", async (request, session, params) => {
     const id = pathId(params.id);
     if (!id.ok) return id.response;
     const body = await readBody(request);
@@ -124,7 +124,7 @@ export function updateRoute(collection: Collection) {
 /** DELETE /{collection}/{id} */
 export function deleteRoute(collection: Collection) {
   const { remove } = RESOURCES[collection];
-  return authed<{ id: string }>(async (_request, session, params) => {
+  return authed<{ id: string }>("sky:write", async (_request, session, params) => {
     const id = pathId(params.id);
     if (!id.ok) return id.response;
     const removed = await remove(session, id.id);

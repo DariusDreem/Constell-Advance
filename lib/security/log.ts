@@ -23,6 +23,8 @@ export type SecurityEvent =
   | "api.unauthenticated"
   /** Write sent from another site with the user's cookie (HTTP 403). */
   | "api.cross_site_refused"
+  /** Token or session without the scope the operation needs (HTTP 403). */
+  | "api.scope_refused"
   /** The browser blocked something the Content-Security-Policy does not allow. */
   | "csp.violation";
 
@@ -32,6 +34,7 @@ const WARNINGS = new Set<SecurityEvent>([
   "auth.token.rate_limited",
   "api.unauthenticated",
   "api.cross_site_refused",
+  "api.scope_refused",
   "csp.violation",
 ]);
 

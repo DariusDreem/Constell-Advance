@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runAction } from "../../lib/actions/run";
-import type { Done } from "../../lib/services/result";
+import { READ_ONLY_SESSION, type Done } from "../../lib/services/result";
 import type { Session, SignedIn } from "../../lib/services/session";
 import { FakeDatabase } from "../helpers/fake-supabase";
 import { ALICE } from "../helpers/sky-fixtures";
@@ -51,6 +51,22 @@ describe("runAction", () => {
 
     // Assert
     expect(result).toEqual({ ok: false, error: "Ta session a expiré : reconnecte-toi." });
+    expect(task).not.toHaveBeenCalled();
+  });
+
+  it("n'exécute rien pour une session sans le scope sky:write", async () => {
+    // Arrange: a read-only API token put in the site's cookie by hand.
+    session.requireUser.mockResolvedValue({
+      ok: true,
+      ...new FakeDatabase().as(ALICE, { scopes: ["sky:read"] }),
+    });
+    const task = vi.fn();
+
+    // Act
+    const result = await runAction(task);
+
+    // Assert
+    expect(result).toEqual({ ok: false, error: READ_ONLY_SESSION });
     expect(task).not.toHaveBeenCalled();
   });
 

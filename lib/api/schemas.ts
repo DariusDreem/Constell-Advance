@@ -72,15 +72,26 @@ export const HubPlacement = hubPlacementSchema.describe(
   'Positions des centres dans le ciel ; "main" désigne le centre principal.',
 );
 
+const scope = z
+  .string()
+  .max(200)
+  .optional()
+  .describe(
+    "Scopes demandés, séparés par une espace : sky:read, sky:write (qui donne aussi sky:read). " +
+      "Tous si absent. Au renouvellement, le jeton garde le scope accordé à sa première émission.",
+  );
+
 export const TokenRequest = z.discriminatedUnion("grant_type", [
   z.object({
     grant_type: z.literal("password"),
     username: z.email().describe("Email du compte."),
     password: z.string().min(8).max(72),
+    scope,
   }),
   z.object({
     grant_type: z.literal("refresh_token"),
     refresh_token: z.string().min(1).max(4096),
+    scope,
   }),
 ]);
 
@@ -126,6 +137,7 @@ export const Token = z.object({
   token_type: z.literal("bearer"),
   expires_in: z.number().int().describe("Durée de validité du jeton, en secondes."),
   refresh_token: z.string().describe("Permet d'obtenir un nouveau jeton (grant_type=refresh_token)."),
+  scope: z.string().describe("Scopes accordés, séparés par une espace (RFC 6749 §3.3)."),
   user: User,
 });
 
@@ -134,6 +146,7 @@ export const TokenError = z.object({
     "invalid_request",
     "invalid_grant",
     "unsupported_grant_type",
+    "invalid_scope",
     "temporarily_unavailable",
   ]),
   error_description: z.string(),
@@ -149,6 +162,7 @@ export const Problem = z
       "invalid",
       "unauthenticated",
       "forbidden",
+      "insufficient_scope",
       "not_found",
       "conflict",
       "failed",

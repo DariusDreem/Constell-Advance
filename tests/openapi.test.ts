@@ -143,6 +143,47 @@ describe("OpenAPI document", () => {
     expect(paths["/domains/{id}"].put.responses).not.toHaveProperty("409");
   });
 
+  it("asks sky:read at the root and sky:write on every write", () => {
+    const root = doc.security as unknown as Record<string, string[]>[];
+    const scopeOf = (op: Node) => {
+      const security = ((op.security as Record<string, string[]>[] | undefined) ?? root);
+      return [...new Set(security.flatMap((requirement) => Object.values(requirement).flat()))];
+    };
+    expect(root).toEqual([
+      { bearerAuth: ["sky:read"] },
+      { password: ["sky:read"] },
+      { cookieAuth: ["sky:read"] },
+    ]);
+    for (const [apiPath, item] of Object.entries(doc.paths)) {
+      for (const [method, op] of Object.entries(item as Node)) {
+        if (apiPath === "/auth/token" || apiPath === "/openapi.json") continue;
+        const expected = method === "get" ? ["sky:read"] : ["sky:write"];
+        expect(scopeOf(op as Node), `${method} ${apiPath}`).toEqual(expected);
+      }
+    }
+  });
+
+  it("declares the scopes in the OAuth flow, and every scope it asks for", () => {
+    const schemes = doc.components.securitySchemes;
+    const declared = Object.keys(schemes.password.flows.password.scopes);
+    expect(declared).toEqual(["sky:read", "sky:write"]);
+    const used = JSON.stringify(doc.paths).match(/sky:[a-z]+/g) ?? [];
+    for (const scope of used) expect(declared).toContain(scope);
+  });
+
+  it("describes 401 and 403 on every protected operation", () => {
+    for (const [apiPath, item] of Object.entries(doc.paths)) {
+      for (const [method, op] of Object.entries(item as Node)) {
+        const security = (op as Node).security as unknown[] | undefined;
+        if (security && security.length === 0) continue;
+        const responses = (op as Node).responses as Node;
+        expect(Object.keys(responses), `${method} ${apiPath}`).toEqual(
+          expect.arrayContaining(["401", "403"]),
+        );
+      }
+    }
+  });
+
   it("leaves only the token endpoint and the document itself public", () => {
     const open: string[] = [];
     for (const [apiPath, item] of Object.entries(doc.paths)) {

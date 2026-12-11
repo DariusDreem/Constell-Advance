@@ -31,6 +31,8 @@ export type Done = { ok: true; created?: boolean } | Failure;
 
 export const SAVE_FAILED = "L'enregistrement a échoué. Réessaie dans un instant.";
 export const SESSION_EXPIRED = "Ta session a expiré : reconnecte-toi.";
+export const READ_ONLY_SESSION =
+  "Cette session ne permet que la lecture : reconnecte-toi sur le site pour modifier ton ciel.";
 export const MIGRATION_MISSING =
   "Cette fonctionnalité demande une migration Supabase qui n'a pas encore été exécutée.";
 
