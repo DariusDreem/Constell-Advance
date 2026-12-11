@@ -544,7 +544,9 @@ adresse) mais ne la bloque pas.
 | Chaque opération protégée du contrat : 401 sans jeton, 403 en écriture avec `sky:read`, objet d'un autre refusé et intact | `tests/security/access.test.ts` | Automatique |
 | Propriété vérifiée par le serveur même sans row level security ; chaque requête filtre sur `user_id` | `tests/security/ownership.test.ts` | Automatique |
 | Scopes : 403 `insufficient_scope` avant toute lecture, émission, renouvellement, enregistrement unique, refus par la base simulée | `tests/api.test.ts`, `tests/services/session.test.ts`, `tests/security/scopes.test.ts`, `tests/actions/run.test.ts` | Automatique |
-| Migration `0004_token_scopes.sql` exécutée ; un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Projet Supabase, client HTTP | **À exécuter** |
+| Migration `0004_token_scopes.sql` exécutée ; un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Projet Supabase, [`http/2-mauvais-role.http`](../http/2-mauvais-role.http) (2.3 et 2.10) | **À exécuter** |
+| Refus à la main sur la preview : sans jeton, mauvais rôle ou scope, objet d'un autre (deux comptes de test) | [`http/`](../http/README.md), VS Code et REST Client | **À exécuter** |
+| Les requêtes enregistrées dans `http/` obtiennent le résultat qu'elles annoncent ; le fichier 3 vise chaque opération protégée | `tests/security/http-requests.test.ts` | Automatique |
 | Option *Secure password change* de Supabase Auth | Tableau de bord Supabase | **À vérifier** |
 | Journal : format, niveaux, absence de secrets, injection             | `tests/security/log.test.ts`, `tests/api.test.ts`, `tests/actions/auth.test.ts` | Automatique |
 | Point de rapport CSP : deux formats, limites                         | `tests/security/csp-report.test.ts`  | Automatique         |

@@ -20,6 +20,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - `docs/owasp-top-10.md` : analyse des dix risques de l'OWASP Top 10 (2025), protections en place, tests et corrections proposées.
 - `docs/grille-rgaa.md` : grille d'audit des 106 critères du RGAA 4.1.2 (54 conformes, 7 non conformes, 41 non applicables, 4 à exécuter) et défauts relevés.
 - Scopes OAuth 2.0 `sky:read` et `sky:write` : `POST /api/v1/auth/token` accepte le paramètre `scope` et renvoie le scope accordé (`invalid_scope` pour un scope inconnu) ; chaque opération exige son scope et répond **403** `insufficient_scope` sinon, avec l'en-tête `WWW-Authenticate` et l'événement `api.scope_refused` au journal ; les Server Actions exigent `sky:write`. Le contrat OpenAPI déclare les scopes, exige `sky:read` à la racine et `sky:write` sur chaque écriture, et décrit 401 et 403 sur chaque opération protégée. La migration `supabase/migrations/0004_token_scopes.sql` enregistre le scope d'un jeton limité (une seule fois, sans modification possible) et fait vérifier le même scope par les politiques des cinq tables du ciel ; elle est à exécuter dans Supabase.
+- Requêtes de refus enregistrées pour VS Code et REST Client dans `http/` : sans jeton, mauvais rôle ou scope, objet d'un autre. `tests/security/http-requests.test.ts` les exécute contre les routes et vérifie le résultat annoncé par chacune ; le passage à la main sur la preview reste à faire (tableau de `http/README.md`).
 
 ### Modifié
 

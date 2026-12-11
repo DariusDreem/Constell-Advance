@@ -102,8 +102,9 @@ jeton, avec un scope insuffisant, sur l'objet d'un autre), `tests/security/owner
 **Ce qui reste**
 
 - **À exécuter** : isolement de deux vrais comptes sur la preview (cas E2E-C08 de
-  [tests-de-bout-en-bout.md](tests-de-bout-en-bout.md)) ; les tests simulent Supabase, ils ne
-  prouvent pas que les politiques SQL sont actives sur le projet réel.
+  [tests-de-bout-en-bout.md](tests-de-bout-en-bout.md), et requêtes enregistrées dans
+  [`http/3-objet-d-un-autre.http`](../http/3-objet-d-un-autre.http)) ; les tests simulent
+  Supabase, ils ne prouvent pas que les politiques SQL sont actives sur le projet réel.
 - **Recommandation** : l'OWASP conseille de limiter le débit des appels à l'API. Seuls les
   points d'authentification sont limités, par Supabase (l'événement `auth.token.rate_limited`
   est journalisé). Les routes `/api/v1/*` ne le sont pas (voir A06).

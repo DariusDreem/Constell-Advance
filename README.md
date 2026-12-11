@@ -374,6 +374,8 @@ Content-Security-Policy et journal des événements de sécurité. En bref :
   publique du projet, `iss`, `aud` et `exp` ;
 - le site ne stocke aucun mot de passe : Supabase Auth les hache avec bcrypt, et le site refuse
   ceux de plus de 72 octets, que bcrypt couperait ;
+- les refus (sans jeton, mauvais rôle, objet d'un autre) sont enregistrés comme requêtes dans
+  [http/](http/README.md), pour être rejoués à la main sur la preview ;
 - chaque utilisateur ne voit et ne modifie que son ciel ; l'objet d'un autre répond **404**. La
   propriété est vérifiée deux fois : par le serveur, qui filtre chaque requête sur l'utilisateur,
   et par la row level security de la base ;
@@ -406,6 +408,8 @@ Content-Security-Policy et journal des événements de sécurité. En bref :
   signalées par les navigateurs.
 - `lib/supabase/` : les clients Supabase (`server.ts`), leur configuration (`env.ts`) et la
   vérification des jetons (`jwt.ts`).
+- `http/` : les requêtes de refus à lancer à la main avec VS Code et REST Client (sans jeton,
+  mauvais rôle, objet d'un autre) ; voir [http/README.md](http/README.md).
 - `components/motion/` : la préférence « réduire les animations » du visiteur
   (`usePrefersReducedMotion`), le bouton de pause (`AnimationToggle`, `useAnimationsPaused`) et
   `MotionProvider`, qui applique l'un ou l'autre à toutes les animations `motion`.
