@@ -17,6 +17,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Journal des événements de sécurité en JSON (connexions, jetons émis ou refusés, 401, écritures venues d'un autre site, violations CSP), sans mot de passe, jeton ni email.
 - Contrat OpenAPI versionné dans `docs/openapi.json`, validé par Redocly (`recommended-strict`) en CI, et tests de contrat qui valident les réponses réelles de 9 opérations contre ses schémas.
 - `docs/securite-api.md` : JWT, OAuth 2.0, OpenID Connect documenté comme non retenu, matrice rôles × objets × opérations, CSP et journal.
+- `docs/owasp-top-10.md` : analyse des dix risques de l'OWASP Top 10 (2025), protections en place, tests et corrections proposées.
+- `docs/grille-rgaa.md` : grille d'audit des 106 critères du RGAA 4.1.2 (54 conformes, 7 non conformes, 41 non applicables, 4 à exécuter) et défauts relevés.
 
 ### Modifié
 
