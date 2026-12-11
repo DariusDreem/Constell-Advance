@@ -195,3 +195,28 @@ test.describe("connexion et inscription, sans comptes activés", () => {
     );
   });
 });
+
+test.describe("page introuvable", () => {
+  test("répond 404 en français, et « Aller au contenu » y trouve sa cible", async ({ page }) => {
+    // Act
+    const response = await page.goto("/page-inexistante");
+
+    // Assert
+    expect(response?.status()).toBe(404);
+    await expect(page).toHaveTitle("Page introuvable · Constellation");
+    await expect(page.getByRole("heading", { level: 1, name: "Cette page n'existe pas" })).toBeVisible();
+
+    // Act
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+
+    // Assert
+    await expect(page.getByRole("main")).toBeFocused();
+
+    // Act
+    await page.getByRole("link", { name: "Retour au ciel" }).click();
+
+    // Assert
+    await waitForSky(page);
+  });
+});
