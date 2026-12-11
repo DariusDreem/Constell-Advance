@@ -159,27 +159,107 @@ Il n'y a pas de rôle « administrateur » dans l'application : chaque ciel est 
 n'a à lire ou modifier celui d'un autre. L'application n'utilise que la clé publique de Supabase,
 jamais la clé `service_role`, qui contournerait la row level security.
 
-### Matrice rôles × objets × opérations
+### Règle de propriété
 
-L = lire, C = créer, M = modifier, S = supprimer. ✓ = autorisé ; les autres cases donnent la
-réponse HTTP de l'API.
+Une ligne de la base appartient au compte dont l'identifiant est dans sa colonne `user_id` :
+c'est le `sub` du JWT, que PostgreSQL lit avec `auth.uid()`. Le propriétaire peut lire, créer,
+modifier et supprimer ses lignes ; aucun autre compte ne peut rien en faire.
 
-| Objet (table)                                  | Opérations de l'API                                      | Visiteur | Propriétaire        | Autre utilisateur          |
-| ---------------------------------------------- | -------------------------------------------------------- | -------- | ------------------- | -------------------------- |
-| Ciel (lecture agrégée)                         | L : `GET /sky`                                           | 401      | ✓ (le sien)         | ne voit que son propre ciel |
-| Centre (`hubs`)                                | L, C, M, S : `/hubs`, `/hubs/{id}`                       | 401      | ✓ L C M S           | 404 (invisible)            |
-| Placement des centres (`hubs`, `sky_settings`) | M, S : `PUT` et `DELETE /hubs/placement`                 | 401      | ✓ M S               | ne touche que ses centres  |
-| Domaine (`domains`)                            | L, C, M, S : `/domains`, `/domains/{id}`                 | 401      | ✓ L C M S           | 404 (invisible)            |
-| Ordre des domaines (`domains.position`)        | M : `PUT /domains/order`                                 | 401      | ✓ M                 | ne range que ses domaines  |
-| Palier (`stars`)                               | L, C, M, S : `/stars`, `/stars/{id}`                     | 401      | ✓ L C M S, sous les règles métier (409) | 404 (invisible) |
-| Prérequis (`star_prerequisites`)               | via le palier : champ `prerequisiteIds`                  | 401      | ✓ entre ses paliers | 400 (référence refusée)    |
-| Jeton                                          | C : `POST /auth/token`                                   | ✓        | ✓                   | ✓ (pour son propre compte) |
-| Contrat                                        | L : `GET /openapi.json`, `/api/docs`                     | ✓        | ✓                   | ✓                          |
+- `user_id` est posé par le serveur à partir du jeton vérifié, jamais lu dans le corps d'une
+  requête ; la base le vérifie encore (`with check ((select auth.uid()) = user_id)`).
+- Lecture, modification et suppression passent par la row level security : la ligne d'un autre
+  compte est invisible, comme si elle n'existait pas.
+- Les liens entre lignes (domaine → centre, palier → domaine, prérequis → palier) passent par des
+  clés étrangères composites `(id, user_id)` : on ne peut relier que ses propres lignes.
+- Le visiteur n'a ni jeton ni session : pour la base, il est le rôle `anon`, à qui aucune
+  politique n'ouvre une ligne. Le propriétaire et l'autre utilisateur ont le rôle `authenticated`.
+
+### Matrice des points d'entrée
+
+Une ligne par point d'entrée, pour chacun des trois rôles de l'application. **Connecté** veut dire
+un jeton d'accès (`Authorization: Bearer`) ou le cookie de session du site, vérifiés à chaque
+requête (section 2). Les colonnes de rôle donnent la réponse obtenue : pour l'autre utilisateur,
+celle qu'il reçoit quand il vise l'objet du propriétaire.
+
+`tests/security/matrice.test.ts` relit ce tableau et le compare au code : une route, une page ou
+une Server Action ajoutée sans sa ligne fait échouer la CI, comme une ligne qui ne correspond plus
+à rien.
+
+#### API REST (`/api/v1`)
+
+Toute écriture envoyée avec le cookie depuis un autre site reçoit **403** avant d'être lue
+(section 7). Un `{id}` qui n'est pas un UUID reçoit **400**.
+
+| Méthode | Point d'entrée | Accès | Règle de propriété | Visiteur | Propriétaire | Autre utilisateur |
+| ------- | -------------- | ----- | ------------------ | -------- | ------------ | ----------------- |
+| `GET` | `/api/v1/sky` | Connecté | Les cinq tables, filtrées par la row level security | 401 | 200, son ciel | 200, son propre ciel seulement |
+| `GET` | `/api/v1/hubs` | Connecté | Row level security sur `hubs` | 401 | 200, ses centres | 200, ses propres centres seulement |
+| `POST` | `/api/v1/hubs` | Connecté | `user_id` = `sub` | 401 | 201 | 409 s'il reprend l'`id` du centre d'un autre (identifiant déjà pris) |
+| `GET` | `/api/v1/hubs/{id}` | Connecté | Row level security | 401 | 200 | 404 |
+| `PUT` | `/api/v1/hubs/{id}` | Connecté | Row level security ; l'`id` du chemin l'emporte sur le corps | 401 | 200 | 404 |
+| `DELETE` | `/api/v1/hubs/{id}` | Connecté | Row level security ; ses domaines reviennent au centre principal | 401 | 204 | 404 |
+| `PUT` | `/api/v1/hubs/placement` | Connecté | Row level security sur `hubs` ; `sky_settings` écrit avec `user_id` = `sub` | 401 | 204 | 204, mais le centre d'un autre n'est pas modifié (aucune ligne visible) |
+| `DELETE` | `/api/v1/hubs/placement` | Connecté | Row level security : ne remet à zéro que ses centres et ses réglages | 401 | 204 | 204, sans effet sur le ciel d'un autre |
+| `GET` | `/api/v1/domains` | Connecté | Row level security sur `domains` | 401 | 200, ses domaines | 200, ses propres domaines seulement |
+| `POST` | `/api/v1/domains` | Connecté | `user_id` = `sub` ; clé composite vers le centre | 401 | 201 | 409 s'il reprend l'`id` d'un autre ; 400 si `hubId` est le centre d'un autre |
+| `GET` | `/api/v1/domains/{id}` | Connecté | Row level security | 401 | 200 | 404 |
+| `PUT` | `/api/v1/domains/{id}` | Connecté | Row level security ; clé composite vers le centre | 401 | 200 | 404 ; 400 si `hubId` est le centre d'un autre |
+| `DELETE` | `/api/v1/domains/{id}` | Connecté | Row level security ; ses paliers sont supprimés avec lui | 401 | 204 | 404 |
+| `PUT` | `/api/v1/domains/order` | Connecté | Row level security ; clé composite vers le centre | 401 | 204 | 204, mais le domaine d'un autre n'est pas modifié ; 400 si `hubId` est le centre d'un autre |
+| `GET` | `/api/v1/stars` | Connecté | Row level security sur `stars` | 401 | 200, ses paliers | 200, ses propres paliers seulement |
+| `POST` | `/api/v1/stars` | Connecté | `user_id` = `sub` ; clés composites vers les domaines et les prérequis | 401 | 201 ; 409 si une règle métier l'interdit | 409 s'il reprend l'`id` d'un autre ; 400 si le domaine ou un prérequis est à un autre |
+| `GET` | `/api/v1/stars/{id}` | Connecté | Row level security | 401 | 200 | 404 |
+| `PUT` | `/api/v1/stars/{id}` | Connecté | Row level security ; clés composites | 401 | 200 ; 409 si une règle métier l'interdit | 404 |
+| `DELETE` | `/api/v1/stars/{id}` | Connecté | Row level security ; ses liens de prérequis partent avec lui | 401 | 204 | 404 |
+| `POST` | `/api/v1/auth/token` | Public | Supabase Auth vérifie les identifiants ou le jeton de rafraîchissement ; le jeton émis ne vaut que pour ce compte | 200 avec de bons identifiants, sinon 400 `invalid_grant` ; 429 après trop d'essais | idem | idem : il n'obtient qu'un jeton pour son propre compte |
+| `GET` | `/api/v1/openapi.json` | Public | Aucune donnée d'utilisateur | 200 | 200 | 200 |
+| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/v1/{autre chemin}` | Public | Aucune donnée d'utilisateur | 404 | 404 | 404 |
+
+#### Autres routes du serveur
+
+| Méthode | Point d'entrée | Accès | Règle de propriété | Visiteur | Propriétaire | Autre utilisateur |
+| ------- | -------------- | ----- | ------------------ | -------- | ------------ | ----------------- |
+| `GET` | `/api/docs` | Public | Page Swagger, aucune donnée d'utilisateur | 200 | 200 | 200 |
+| `POST` | `/api/csp-report` | Public | N'écrit que dans le journal (16 ko et 10 rapports au plus) | 204 | 204 | 204 |
+| `GET` | `/auth/callback` | Public | Échange le code du lien de confirmation (PKCE) contre la session du compte confirmé | Redirigé vers `/` si le code est valide, sinon vers `/login` | idem | idem |
+
+#### Pages du site
+
+| Méthode | Point d'entrée | Accès | Règle de propriété | Visiteur | Propriétaire | Autre utilisateur |
+| ------- | -------------- | ----- | ------------------ | -------- | ------------ | ----------------- |
+| `GET` | `/` | Public | Visiteur : ciel de démonstration, rien n'est lu dans la base ; connecté : son ciel, lu sous la row level security | 200, démonstration | 200, son ciel | 200, son propre ciel seulement |
+| `GET` | `/login` | Public | Aucune donnée d'utilisateur | 200 | Redirigé vers `/` | Redirigé vers `/` |
+| `GET` | `/register` | Public | Aucune donnée d'utilisateur | 200 | Redirigé vers `/` | Redirigé vers `/` |
+
+#### Server Actions du site
+
+Le site écrit par des Server Actions : des `POST` vers la page, dont Next.js vérifie l'origine.
+Elles passent par les mêmes services et la même base que l'API, et répondent toujours 200 : un
+refus est un message affiché, pas un code HTTP. « Session » veut dire le cookie de session du site.
+
+| Méthode | Point d'entrée | Accès | Règle de propriété | Visiteur | Propriétaire | Autre utilisateur |
+| ------- | -------------- | ----- | ------------------ | -------- | ------------ | ----------------- |
+| Action | `signIn` | Public | Supabase Auth ; même message pour un email inconnu et un mauvais mot de passe | Session ouverte avec de bons identifiants, sinon « Email ou mot de passe incorrect. » | idem | N'ouvre une session que sur un compte dont il a le mot de passe |
+| Action | `signUp` | Public | Supabase Auth ; le compte ne s'ouvre qu'après confirmation de l'email | Compte créé, à confirmer par email | idem (un autre compte) | Avec l'email d'un compte existant : même réponse, aucun accès à ce compte (si la confirmation d'email est active dans Supabase) |
+| Action | `signOut` | Session | Révoque les jetons de rafraîchissement de ce compte | Sans effet, retour à l'accueil | Session fermée | Ne ferme que sa propre session |
+| Action | `saveHub` | Session | Comme `POST` et `PUT /hubs` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé par la base, rien n'est écrit |
+| Action | `deleteHub` | Session | Comme `DELETE /hubs/{id}` | « Ta session a expiré : reconnecte-toi. » | Supprimé | Répond « succès » (suppression idempotente), mais rien n'est supprimé |
+| Action | `placeHubs` | Session | Comme `PUT /hubs/placement` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Le centre d'un autre n'est pas modifié |
+| Action | `resetHubPlacement` | Session | Comme `DELETE /hubs/placement` | « Ta session a expiré : reconnecte-toi. » | Remis à zéro | Sans effet sur le ciel d'un autre |
+| Action | `saveDomain` | Session | Comme `POST` et `PUT /domains` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé par la base, rien n'est écrit |
+| Action | `deleteDomain` | Session | Comme `DELETE /domains/{id}` | « Ta session a expiré : reconnecte-toi. » | Supprimé | Répond « succès » (suppression idempotente), mais rien n'est supprimé |
+| Action | `arrangeDomains` | Session | Comme `PUT /domains/order` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Le domaine d'un autre n'est pas modifié ; refusé si le centre est à un autre |
+| Action | `saveStar` | Session | Comme `POST` et `PUT /stars`, règles métier revérifiées | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé, rien n'est écrit |
+| Action | `deleteStar` | Session | Comme `DELETE /stars/{id}` | « Ta session a expiré : reconnecte-toi. » | Supprimé | Répond « succès » (suppression idempotente), mais rien n'est supprimé |
+
+### Codes de refus
 
 - **404 plutôt que 403** pour l'objet d'un autre : l'API ne confirme pas qu'il existe.
-- **400** quand une écriture référence l'objet d'un autre (un palier rangé dans le domaine d'un
-  autre, un prérequis pris dans un autre ciel) : les clés étrangères composites `(id, user_id)`
-  de la base le refusent.
+- **409 sur un `POST` qui reprend l'`id` d'un autre** : les identifiants sont uniques pour toute
+  la base, la création est donc refusée. La réponse confirme qu'un objet porte cet identifiant,
+  sans rien en dire d'autre ; un UUID tiré au hasard ne se devine pas.
+- **400** quand une écriture relie l'objet d'un autre (un palier rangé dans le domaine d'un autre,
+  un prérequis pris dans un autre ciel) : les clés étrangères composites le refusent.
 - **409** pour les règles métier du propriétaire : valider un palier verrouillé, créer une boucle
   de prérequis, annuler un palier dont d'autres dépendent.
 - **403** pour une écriture envoyée avec le cookie depuis un autre site (section 7).
@@ -311,6 +391,7 @@ adresse) mais ne la bloque pas.
 | Réponses conformes au contrat (9 opérations, succès et erreurs)      | `tests/contract.test.ts`             | Automatique         |
 | Politiques CSP, nonce, hash de la page Swagger                       | `tests/security/csp.test.ts`         | Automatique         |
 | Proxy : nonce par requête, politique par type de réponse, session    | `tests/security/proxy.test.ts`       | Automatique         |
+| Matrice : chaque route, page et Server Action a sa ligne, avec les trois rôles ; accès identique au contrat | `tests/security/matrice.test.ts` | Automatique |
 | Journal : format, niveaux, absence de secrets, injection             | `tests/security/log.test.ts`, `tests/api.test.ts`, `tests/actions/auth.test.ts` | Automatique |
 | Point de rapport CSP : deux formats, limites                         | `tests/security/csp-report.test.ts`  | Automatique         |
 | Pages et Swagger sans violation dans Chromium ; script inline et image tierce bloqués | `e2e/securite.spec.ts` (build de production) | Automatique (job `e2e`) |

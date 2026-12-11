@@ -354,7 +354,7 @@ L'analyse des dix risques de l'OWASP Top 10 (2025), avec les corrections propos�
 [docs/owasp-top-10.md](docs/owasp-top-10.md).
 
 Le détail des mécanismes est dans [docs/securite-api.md](docs/securite-api.md) : validation des JWT, flux OAuth 2.0
-(et pourquoi OpenID Connect n'est pas retenu), matrice des droits par rôle, objet et opération,
+(et pourquoi OpenID Connect n'est pas retenu), matrice des droits par point d'entrée et par rôle,
 Content-Security-Policy et journal des événements de sécurité. En bref :
 
 - chaque utilisateur ne voit et ne modifie que son ciel ; l'objet d'un autre répond **404** ;
