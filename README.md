@@ -350,7 +350,10 @@ curl "$API/stars?status=available" -H "Authorization: Bearer $TOKEN"
 
 ### Sécurité
 
-Le détail est dans [docs/securite-api.md](docs/securite-api.md) : validation des JWT, flux OAuth 2.0
+L'analyse des dix risques de l'OWASP Top 10 (2025), avec les corrections proposées, est dans
+[docs/owasp-top-10.md](docs/owasp-top-10.md).
+
+Le détail des mécanismes est dans [docs/securite-api.md](docs/securite-api.md) : validation des JWT, flux OAuth 2.0
 (et pourquoi OpenID Connect n'est pas retenu), matrice des droits par rôle, objet et opération,
 Content-Security-Policy et journal des événements de sécurité. En bref :
 
@@ -466,7 +469,9 @@ développement de Chrome, Rendering › « Emulate CSS media feature prefers-red
 
 ## Accessibilité
 
-Le site vise le RGAA 4.1.2 (niveau AA du WCAG 2.2). Ce qui est en place, et où :
+Le site vise le RGAA 4.1.2, qui reprend les critères A et AA du WCAG 2.1 ; l'audit automatique
+vérifie le WCAG 2.2 A et AA, qui les contient. La grille critère par critère, avec les défauts
+relevés, est dans [docs/grille-rgaa.md](docs/grille-rgaa.md). Ce qui est en place, et où :
 
 **Clavier**
 
@@ -516,5 +521,8 @@ en sont exemptés, comme le permet le WCAG.
 - Les lignes entre paliers sont discrètes ; ce qu'elles montrent (les prérequis) est dit dans
   la description de chaque étoile et dans la vue en liste.
 - Ces vérifications sont automatiques, y compris l'audit axe des pages (WCAG 2.2 A et AA, voir
-  [docs/tests-de-bout-en-bout.md](docs/tests-de-bout-en-bout.md)). L'audit RGAA complet, avec
-  lecteur d'écran (NVDA) et zoom à 200 %, reste à faire.
+  [docs/tests-de-bout-en-bout.md](docs/tests-de-bout-en-bout.md)). La grille RGAA
+  ([docs/grille-rgaa.md](docs/grille-rgaa.md)) relève 5 défauts (affichage à 320 px, liens
+  repérés par la couleur seule, fermeture du formulaire à l'appui, champs du panneau sans
+  étiquette visible, page 404) ; la restitution par lecteur d'écran, la validation HTML et le
+  zoom réel à 200 % restent à exécuter.
