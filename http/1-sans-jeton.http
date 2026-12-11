@@ -51,7 +51,10 @@ Authorization: Bearer pas-un-jeton
 x-vercel-protection-bypass: {{bypass}}
 
 ### 1.6 JWT non signé (alg: none) qui se dit « authenticated »
-# Attendu : 401 : seul l'algorithme ES256 de la clé du projet est accepté
+# Attendu : 401 de l'API : seul l'algorithme ES256 de la clé du projet est accepté.
+# Sur Vercel, la plateforme répond avant l'API : 403 « Forbidden » en texte brut,
+# sans l'en-tête WWW-Authenticate de l'API (constaté en production le 2026-12-11).
+# Le refus par l'API elle-même est vérifié en local et par tests/security/jwt.test.ts.
 GET {{api}}/sky
 Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAiLCJyb2xlIjoiYXV0aGVudGljYXRlZCIsImF1ZCI6ImF1dGhlbnRpY2F0ZWQiLCJleHAiOjQxMDI0NDQ4MDAsInNlc3Npb25faWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.
 x-vercel-protection-bypass: {{bypass}}
@@ -84,4 +87,18 @@ x-vercel-protection-bypass: {{bypass}}
 ### 1.10 Exception publique : le contrat de l'API
 # Attendu : 200 sans jeton (l'opération déclare security: [] dans le contrat)
 GET {{api}}/openapi.json
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.11 JWT signé en HS256, l'algorithme du secret partagé historique de Supabase
+# Attendu : 401 : l'algorithme est refusé avant toute recherche de clé
+# (la signature, faite de « A », n'est pas une vraie signature)
+GET {{api}}/sky
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAiLCJyb2xlIjoiYXV0aGVudGljYXRlZCIsImF1ZCI6ImF1dGhlbnRpY2F0ZWQiLCJleHAiOjQxMDI0NDQ4MDAsInNlc3Npb25faWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.12 JWT ES256 d'une clé que le projet n'a pas (kid inconnu)
+# Attendu : 401 : le serveur a lu les clés publiques du projet et n'y trouve pas cette clé.
+# Un 503 voudrait dire que les clés publiques de Supabase sont injoignables depuis le serveur.
+GET {{api}}/sky
+Authorization: Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImNsZS1pbmNvbm51ZSJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAiLCJyb2xlIjoiYXV0aGVudGljYXRlZCIsImF1ZCI6ImF1dGhlbnRpY2F0ZWQiLCJleHAiOjQxMDI0NDQ4MDAsInNlc3Npb25faWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 x-vercel-protection-bypass: {{bypass}}
