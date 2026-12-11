@@ -127,6 +127,10 @@ export class FakeDatabase {
   private readonly failures: { table: TableName; operation: Operation; error: DbError }[] = [];
   /** Every query received, in order. */
   readonly log: LoggedQuery[] = [];
+  /** Sessions closed through the client's `auth`: whose, with which token (null: the cookie). */
+  readonly signOuts: { userId: string; token: string | null; scope: string }[] = [];
+  /** Error that Supabase Auth answers to the next sign-out, if any. */
+  private signOutError: { status: number; message: string } | null = null;
 
   /** Adds rows directly, as if they were already in the database. */
   seed(table: TableName, rows: Row[]): this {
@@ -143,6 +147,20 @@ export class FakeDatabase {
   failNext(table: TableName, operation: Operation, error: DbError): this {
     this.failures.push({ table, operation, error });
     return this;
+  }
+
+  /** Makes the next sign-out fail with `error` (Auth server down, session unknown…). */
+  failNextSignOut(error: { status: number; message: string }): this {
+    this.signOutError = error;
+    return this;
+  }
+
+  /** Records a sign-out, or answers the error set by failNextSignOut. */
+  private signOut(userId: string, token: string | null, scope: string) {
+    const error = this.signOutError;
+    this.signOutError = null;
+    if (!error) this.signOuts.push({ userId, token, scope });
+    return Promise.resolve({ data: null, error });
   }
 
   /** The queries that changed something (everything but reads). */
@@ -163,7 +181,14 @@ export class FakeDatabase {
     }: { scopes?: Scope[]; sessionId?: string | null; rowLevelSecurity?: boolean } = {},
   ): SignedIn {
     const caller: Caller = { userId: user.id, scopes, sessionId, rowLevelSecurity };
-    const client = { from: (table: TableName) => new FakeQuery(this, caller, table) };
+    const client = {
+      from: (table: TableName) => new FakeQuery(this, caller, table),
+      // Supabase Auth's sign-out: by the session of the client (cookie), or by a token.
+      auth: {
+        signOut: ({ scope = "global" }: { scope?: string } = {}) => this.signOut(user.id, null, scope),
+        admin: { signOut: (token: string, scope = "global") => this.signOut(user.id, token, scope) },
+      },
+    };
     return { supabase: client as unknown as SupabaseClient, user, scopes };
   }
 

@@ -19,6 +19,8 @@ export type SecurityEvent =
   | "auth.token.refused"
   /** Too many attempts: Supabase Auth refused the request (HTTP 429). */
   | "auth.token.rate_limited"
+  /** Session closed by POST /api/v1/auth/logout: its refresh token no longer works. */
+  | "auth.logout"
   /** API request without a valid token or session (HTTP 401). */
   | "api.unauthenticated"
   /** Write sent from another site with the user's cookie (HTTP 403). */

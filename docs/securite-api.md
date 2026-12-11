@@ -340,6 +340,7 @@ Toute écriture envoyée avec le cookie depuis un autre site reçoit **403** ava
 | `PUT` | `/api/v1/stars/{id}` | Connecté | `sky:write` | Row level security ; clés composites | 401 | 200 ; 409 si une règle métier l'interdit | 404 |
 | `DELETE` | `/api/v1/stars/{id}` | Connecté | `sky:write` | Row level security ; ses liens de prérequis partent avec lui | 401 | 204 | 404 |
 | `POST` | `/api/v1/auth/token` | Public | — | Supabase Auth vérifie les identifiants ou le jeton de rafraîchissement ; le jeton émis ne vaut que pour ce compte | 200 avec de bons identifiants, sinon 400 `invalid_grant` ; 400 `invalid_scope` pour un scope inconnu ; 429 après trop d'essais | idem | idem : il n'obtient qu'un jeton pour son propre compte |
+| `POST` | `/api/v1/auth/logout` | Connecté | `sky:read` | Ferme seulement la session du jeton ou du cookie qui appelle : aucun paramètre ne désigne une autre session | 401 | 204 : le jeton de rafraîchissement de cette session ne sert plus | 204 pour sa propre session ; il ne peut pas viser celle d'un autre |
 | `GET` | `/api/v1/openapi.json` | Public | — | Aucune donnée d'utilisateur | 200 | 200 | 200 |
 | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/v1/{autre chemin}` | Public | — | Aucune donnée d'utilisateur | 404 | 404 | 404 |
 
@@ -410,7 +411,7 @@ Les tests de `tests/services/` utilisent une base simulée qui applique la même
 scopes compris (`tests/helpers/fake-supabase.ts`) : Alice n'y lit ni ne modifie jamais le ciel de
 Bob, et une session `sky:read` n'y écrit rien. Deux tests vérifient chaque couche séparément :
 
-- `tests/security/access.test.ts` prend la liste des 19 opérations protégées dans le contrat et
+- `tests/security/access.test.ts` prend la liste des 20 opérations protégées dans le contrat et
   les appelle toutes de trois façons : sans jeton valide (**401**, rien n'est lu), avec un jeton
   `sky:read` (**403** sur chaque écriture, rien n'est écrit) et sur l'objet de Bob (refus de la
   matrice, ciel de Bob intact et absent de la réponse). Une opération ajoutée au contrat sans ces

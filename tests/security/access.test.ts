@@ -56,6 +56,7 @@ const domainRoute = await import("../../app/api/v1/domains/[id]/route");
 const orderRoute = await import("../../app/api/v1/domains/order/route");
 const starsRoute = await import("../../app/api/v1/stars/route");
 const starRoute = await import("../../app/api/v1/stars/[id]/route");
+const logoutRoute = await import("../../app/api/v1/auth/logout/route");
 
 type Handler = (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
 
@@ -199,6 +200,12 @@ const CASES: Record<string, Case> = {
     foreign: () => call(starRoute.DELETE as Handler, "DELETE", `/stars/${STAR_BOB}`, { id: STAR_BOB }),
     foreignStatus: 404,
   },
+  // A session can only close itself: no identifier names another user's.
+  "POST /auth/logout": {
+    own: () => call(logoutRoute.POST as Handler, "POST", "/auth/logout"),
+    foreign: () => call(logoutRoute.POST as Handler, "POST", "/auth/logout"),
+    foreignStatus: 204,
+  },
 };
 
 // ── The entry points of the contract ─────────────────────────────────────────
@@ -219,7 +226,12 @@ const operations = Object.entries(contract.paths).flatMap(([apiPath, item]) =>
 const PROTECTED = operations
   .filter(({ operation }) => !(Array.isArray(operation.security) && operation.security.length === 0))
   .map(({ key }) => key);
-const WRITES = new Set(PROTECTED.filter((key) => !key.startsWith("GET ")));
+/** The operations that need sky:write, as the contract says. */
+const WRITES = new Set(
+  operations
+    .filter(({ operation }) => JSON.stringify(operation.security ?? []).includes("sky:write"))
+    .map(({ key }) => key),
+);
 
 // ── The data ─────────────────────────────────────────────────────────────────
 
@@ -282,9 +294,10 @@ describe("Contrôle d'accès de chaque point d'entrée protégé", () => {
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toMatch(/^Bearer /);
     expect(db.log).toEqual([]);
+    expect(db.signOuts).toEqual([]);
   });
 
-  it.each(PROTECTED)("%s : avec un jeton sky:read, seule la lecture passe", async (key) => {
+  it.each(PROTECTED)("%s : avec un jeton sky:read, seul ce qui n'exige pas sky:write passe", async (key) => {
     // Arrange
     session.userFromToken.mockImplementation(async () => ({
       ok: true,
@@ -301,7 +314,7 @@ describe("Contrôle d'accès de chaque point d'entrée protégé", () => {
       expect(response.headers.get("www-authenticate")).toContain('scope="sky:write"');
       expect(db.writes()).toEqual([]);
     } else {
-      expect(response.status).toBe(200);
+      expect(response.status).toBeLessThan(300);
     }
   });
 

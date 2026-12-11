@@ -41,16 +41,25 @@ function refused(request: NextRequest, session: Session, reason: string): Sessio
   return session;
 }
 
+/**
+ * The token of an `Authorization: Bearer <token>` header: null without the
+ * header, undefined when the header is there but malformed.
+ */
+export function bearerToken(request: Request): string | null | undefined {
+  const header = request.headers.get("authorization");
+  if (header === null) return null;
+  return /^Bearer +(\S+)$/i.exec(header.trim())?.[1];
+}
+
 /** Bearer token first (apps, scripts), else the session cookie of the site. */
 async function authenticate(request: NextRequest): Promise<Session> {
-  const header = request.headers.get("authorization");
-  if (header !== null) {
-    const match = /^Bearer +(\S+)$/i.exec(header.trim());
-    if (!match) {
+  const token = bearerToken(request);
+  if (token !== null) {
+    if (token === undefined) {
       const session = fail("unauthenticated", "En-tête attendu : Authorization: Bearer <jeton>.");
       return refused(request, session, "malformed_authorization");
     }
-    return refused(request, await userFromToken(match[1]), "invalid_token");
+    return refused(request, await userFromToken(token), "invalid_token");
   }
   if (!SAFE_METHODS.has(request.method) && !sameOrigin(request)) {
     logSecurityEvent("api.cross_site_refused", requestFacts(request), {
