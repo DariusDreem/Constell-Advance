@@ -26,6 +26,19 @@ describe("HubEditor", () => {
     expect(input).toHaveAttribute("maxLength", "40");
   });
 
+  it("nomme le champ par une étiquette visible, qui reste quand le champ est rempli (RGAA 11.1)", () => {
+    // Act
+    renderEditor({ initialName: "Vie pro" });
+
+    // Assert
+    const input = screen.getByRole("textbox", { name: "Nom du centre" });
+    const label = screen.getByText("Nom du centre");
+    expect(label).toBeVisible();
+    expect(label.closest("label")).toContainElement(input);
+    expect(input).not.toHaveAttribute("aria-label");
+    expect(input).toHaveAttribute("placeholder", "ex. Vie pro");
+  });
+
   it("n'active le bouton OK qu'une fois un nom saisi", async () => {
     // Arrange
     const user = userEvent.setup();

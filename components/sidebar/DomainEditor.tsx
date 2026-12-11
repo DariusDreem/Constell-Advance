@@ -81,15 +81,19 @@ export function DomainEditor({
       }}
       className="flex flex-col gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] p-2.5"
     >
-      <input
-        autoFocus
-        className="field"
-        value={name}
-        maxLength={40}
-        placeholder="Nom du domaine"
-        aria-label="Nom du domaine"
-        onChange={(event) => setName(event.target.value)}
-      />
+      {/* A visible label, not only a placeholder that disappears once the
+          field is filled (RGAA 11.1). */}
+      <label className="flex flex-col gap-1">
+        <span className="text-[11px] text-white/60">Nom du domaine</span>
+        <input
+          autoFocus
+          className="field"
+          value={name}
+          maxLength={40}
+          placeholder="ex. Sportif"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
       {hubOptions.length > 1 && (
         <label className="flex flex-col gap-1">
           <span className="text-[11px] text-white/60">Centre</span>
