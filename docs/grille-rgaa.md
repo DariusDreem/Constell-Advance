@@ -8,7 +8,10 @@ officiel des critères et de leurs tests est sur le site de la DINUM (lien ci-de
 Le RGAA 4.1.2 reprend les critères A et AA du WCAG 2.1 (norme EN 301 549 V2.1.2). Les tests
 automatiques du projet visent le WCAG 2.2 A et AA, qui les contient.
 
-- **Date** : 10 et 11 décembre 2026, branche `main` au commit `2e9db75`.
+- **Date** : 10 et 11 décembre 2026, branche `main` au commit `2e9db75`. **Mise à jour du 11
+  décembre 2026 (lot 9)** : les 7 critères non conformes sont repris après la correction des
+  défauts D1 à D5, branche `docs/recette`. Ils sont revérifiés par les tests cités dans chaque
+  ligne et dans Chromium, aux tailles de fenêtre ci-dessous.
 - **Environnement** : build de production (`npm run build`, `next start`), en mode
   démonstration (sans Supabase), dans le navigateur Chromium intégré à l'outil de développement.
   Fenêtres de 1280 × 800, 640 × 400 (équivalent d'un zoom à 200 %), 320 × 640 et 1024 × 256.
@@ -62,31 +65,34 @@ avec un vrai compte, voir [Reste à exécuter](#reste-à-exécuter)).
 | 5. Tableaux | 8 | 0 | 0 | 8 | 0 |
 | 6. Liens | 2 | 2 | 0 | 0 | 0 |
 | 7. Scripts | 5 | 4 | 0 | 0 | 1 |
-| 8. Éléments obligatoires | 10 | 7 | 1 | 1 | 1 |
-| 9. Structuration | 4 | 2 | 1 | 1 | 0 |
-| 10. Présentation | 14 | 10 | 2 | 0 | 2 |
-| 11. Formulaires | 13 | 12 | 1 | 0 | 0 |
-| 12. Navigation | 11 | 5 | 1 | 5 | 0 |
-| 13. Consultation | 12 | 4 | 1 | 7 | 0 |
-| **Total** | **106** | **54** | **7** | **41** | **4** |
+| 8. Éléments obligatoires | 10 | 8 | 0 | 1 | 1 |
+| 9. Structuration | 4 | 3 | 0 | 1 | 0 |
+| 10. Présentation | 14 | 12 | 0 | 0 | 2 |
+| 11. Formulaires | 13 | 13 | 0 | 0 | 0 |
+| 12. Navigation | 11 | 6 | 0 | 5 | 0 |
+| 13. Consultation | 12 | 5 | 0 | 7 | 0 |
+| **Total** | **106** | **61** | **0** | **41** | **4** |
 
-Taux de conformité provisoire, sur les critères évalués : 54 / (54 + 7) = **88,5 %**. Il sera
-recalculé une fois les 4 critères **À exécuter** tranchés. En l'état, le site serait
-« partiellement conforme ». Cette grille est un auto-contrôle : elle ne remplace pas l'audit
+Taux de conformité provisoire, sur les critères évalués : 61 / (61 + 0) = **100 %**. Avant la
+correction des défauts D1 à D5, il était de 54 / (54 + 7) = 88,5 %. Il sera recalculé une fois
+les 4 critères **À exécuter** tranchés : tant qu'ils ne le sont pas, le site ne peut pas se dire
+« totalement conforme ». Cette grille est un auto-contrôle : elle ne remplace pas l'audit
 d'un tiers, qu'exige la déclaration d'accessibilité.
 
 ## Défauts relevés
 
-Ces défauts sont signalés, pas corrigés : ce lot ne fait que documenter. Ils sont proposés pour
-le lot 9.
+Ces défauts ont été relevés au lot 8 et corrigés au lot 9. Le registre du
+[plan de correction](plan-de-correction.md#3-registre-des-anomalies) donne, pour chacun, la cause,
+la correction, le commit et le test de non-régression (anomalies A-11 à A-15). Le tableau garde le
+constat d'origine.
 
-| # | Critères | Où | Constat | Correction proposée |
-| - | -------- | -- | ------- | ------------------- |
-| D1 | 10.11 (et 13.8) | P1, P2 à 320 px de large | Les boutons « Liste », « Mettre les animations en pause » et « Nouveau palier » dépassent le bord droit (jusqu'à 346–349 px pour une fenêtre de 320 px) et la page ne défile pas horizontalement (`overflow: hidden`) : le bouton de pause est hors d'atteinte à l'œil. Dans la vue en liste, le bandeau « Ciel de démonstration » recouvre le titre « Liste des paliers » et son résumé. | Barre du haut qui passe à la ligne (ou regroupe ses actions) sous 400 px ; bandeau dans le flux, au-dessus de la liste. Ajouter un test Playwright à 320 px. |
-| D2 | 13.11 | P4 | Un appui (`pointerdown`) sur le fond sombre ferme le formulaire sans attendre le relâchement, et la saisie est perdue : constaté avec un titre saisi, absent à la réouverture. | Fermer au `click` (appui et relâchement sur le fond), ou demander confirmation quand le formulaire contient une saisie. |
-| D3 | 10.6 | P1 (bandeau), P6, P7 | Les liens « Créer mon ciel » et « Connexion » / « Inscription » (sous les formulaires) ne se distinguent du texte voisin que par la couleur : contraste lien / texte de 1,31:1 et 2,38:1 (il faut 3:1), graisse 500 contre 400, soulignement au survol seulement. | Souligner ces liens en permanence. |
-| D4 | 11.1 | P5 | Les champs « Nom du domaine » et « Nom du centre » n'ont pas d'étiquette visible : seulement `aria-label` et un texte indicatif (`placeholder`), qui disparaît dès que le champ est rempli (toujours le cas en modification). | Étiquette visible (`<label>`) ou, à défaut, attribut `title`. |
-| D5 | 8.7, 9.2, 12.7 | P8 | La page 404 est celle de Next.js par défaut : texte et titre en anglais (« This page could not be found. ») dans un document `lang="fr"`, aucun élément `<main>`, et le lien « Aller au contenu » vise `#contenu`, absent de la page. La console y signale aussi une violation de la CSP : un style inline de cette page, sans nonce, est bloqué (voir [owasp-top-10.md](owasp-top-10.md#a10--mauvaise-gestion-des-conditions-exceptionnelles-mishandling-of-exceptional-conditions)). | `app/not-found.tsx` en français, avec `<main id="contenu">` et un lien vers le ciel ; `app/error.tsx` sur le même modèle. |
+| # | Critères | Où | Constat | Correction proposée | Statut |
+| - | -------- | -- | ------- | ------------------- | ------ |
+| D1 | 10.11 (et 13.8) | P1, P2 à 320 px de large | Les boutons « Liste », « Mettre les animations en pause » et « Nouveau palier » dépassent le bord droit (jusqu'à 346–349 px pour une fenêtre de 320 px) et la page ne défile pas horizontalement (`overflow: hidden`) : le bouton de pause est hors d'atteinte à l'œil. Dans la vue en liste, le bandeau « Ciel de démonstration » recouvre le titre « Liste des paliers » et son résumé. | Barre du haut qui passe à la ligne (ou regroupe ses actions) sous 400 px ; bandeau dans le flux, au-dessus de la liste. Ajouter un test Playwright à 320 px. | Corrigé (A-11) |
+| D2 | 13.11 | P4 | Un appui (`pointerdown`) sur le fond sombre ferme le formulaire sans attendre le relâchement, et la saisie est perdue : constaté avec un titre saisi, absent à la réouverture. | Fermer au `click` (appui et relâchement sur le fond), ou demander confirmation quand le formulaire contient une saisie. | Corrigé (A-12) |
+| D3 | 10.6 | P1 (bandeau), P6, P7 | Les liens « Créer mon ciel » et « Connexion » / « Inscription » (sous les formulaires) ne se distinguent du texte voisin que par la couleur : contraste lien / texte de 1,31:1 et 2,38:1 (il faut 3:1), graisse 500 contre 400, soulignement au survol seulement. | Souligner ces liens en permanence. | Corrigé (A-13) |
+| D4 | 11.1 | P5 | Les champs « Nom du domaine » et « Nom du centre » n'ont pas d'étiquette visible : seulement `aria-label` et un texte indicatif (`placeholder`), qui disparaît dès que le champ est rempli (toujours le cas en modification). | Étiquette visible (`<label>`) ou, à défaut, attribut `title`. | Corrigé (A-14) |
+| D5 | 8.7, 9.2, 12.7 | P8 | La page 404 est celle de Next.js par défaut : texte et titre en anglais (« This page could not be found. ») dans un document `lang="fr"`, aucun élément `<main>`, et le lien « Aller au contenu » vise `#contenu`, absent de la page. La console y signale aussi une violation de la CSP : un style inline de cette page, sans nonce, est bloqué (voir [owasp-top-10.md](owasp-top-10.md#a10--mauvaise-gestion-des-conditions-exceptionnelles-mishandling-of-exceptional-conditions)). | `app/not-found.tsx` en français, avec `<main id="contenu">` et un lien vers le ciel ; `app/error.tsx` sur le même modèle. | Corrigé (A-15) |
 
 ## Remarques
 
@@ -185,7 +191,7 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 | 8.4 | Langue par défaut pertinente | C | Contenu en français. |
 | 8.5 | Titre de page présent | C | « Constellation », « Connexion · Constellation », « Inscription · Constellation ». |
 | 8.6 | Titre de page pertinent | C | Chaque titre nomme la page et le site (voir [Remarques](#remarques) pour l'accueil). |
-| 8.7 | Changement de langue signalé | **NC** | P8 : page 404 en anglais dans un document `lang="fr"` (défaut D5). Pages P1 à P7 : aucun passage en langue étrangère. |
+| 8.7 | Changement de langue signalé | C | P8 : page 404 en français depuis la correction de D5 (`app/not-found.tsx`, `e2e/parcours.spec.ts`). Pages P1 à P7 : aucun passage en langue étrangère. |
 | 8.8 | Code de langue valide | C | `fr`. |
 | 8.9 | Balises non utilisées à des fins de présentation | C | Aucune balise de présentation (`<b>`, `<i>`, `<font>`…) ; titres, listes et groupes de champs utilisés pour leur sens. |
 | 8.10 | Changement du sens de lecture signalé | NA | Aucun contenu lu de droite à gauche. |
@@ -195,7 +201,7 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 | Critère | Sujet | Statut | Constat et preuve |
 | ------- | ----- | ------ | ----------------- |
 | 9.1 | Information structurée par des titres | C | P1 : h1 « Ton ciel de paliers » (masqué visuellement), h2 « Centres » ; P2 : h2 « Liste des paliers », h3 par centre, h4 par domaine ; P3 et P4 : h2 du titre de la fenêtre ; P6, P7 : h1. Aucun niveau sauté. |
-| 9.2 | Structure du document cohérente | **NC** | P1 à P4 : `<header>` du panneau, `<nav>` « Centres et domaines », `<main id="contenu">` unique. P6, P7 : `<main id="contenu">` unique, le logo fait partie de la carte du formulaire (pas de zone d'en-tête distincte). P8 : aucun `<main>` (défaut D5). |
+| 9.2 | Structure du document cohérente | C | P1 à P4 : `<header>` du panneau, `<nav>` « Centres et domaines », `<main id="contenu">` unique. P6, P7 : `<main id="contenu">` unique, le logo fait partie de la carte du formulaire (pas de zone d'en-tête distincte). P8 : `<main id="contenu">` unique depuis la correction de D5 (`tests/components/StatusPages.test.tsx`). |
 | 9.3 | Listes correctement structurées | C | Panneau, légende et vue en liste en `<ul>` / `<li>` ; aucun `<li>` hors liste. Voir [Remarques](#remarques) sur la liste plate du panneau. |
 | 9.4 | Citations correctement indiquées | NA | Aucune citation. |
 
@@ -208,12 +214,12 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 | 10.3 | Information compréhensible sans CSS | C | Sans CSS, l'ordre du DOM reste logique : liens d'évitement, logo, centres et domaines, connexion, titre, bandeau, vues, ciel, légende. |
 | 10.4 | Texte lisible à 200 % | **À exécuter** | À 640 × 400 (1280 × 800 zoomé à 200 %), P1 ne perd rien : panneau replié par défaut, aucun élément hors de la fenêtre. Restent le zoom réel et le zoom du texte seul sur P3 à P7. |
 | 10.5 | Couleurs de police et de fond déclarées ensemble | C | `body` déclare fond et couleur (`app/globals.css`) ; les composants qui changent l'un changent l'autre. Mode contraste élevé géré (`@media (forced-colors: active)`). |
-| 10.6 | Lien visible par rapport au texte environnant | **NC** | Liens repérés par la couleur seule, contraste lien / texte de 1,31:1 et 2,38:1 (défaut D3). |
+| 10.6 | Lien visible par rapport au texte environnant | C | Liens du texte soulignés en permanence (classe `.link`, `tests/styles.test.ts`) ; avant la correction de D3, ils n'étaient repérés que par la couleur (1,31:1 et 2,38:1). |
 | 10.7 | Focus visible | C | Anneau `#c4b5fd` (8,5:1 sur le ciel) sur tout élément focalisable, cercle propre aux étoiles (`tests/styles.test.ts`, `tests/contrast.test.ts`, `e2e/parcours.spec.ts`). |
 | 10.8 | Contenus cachés destinés à être ignorés | C | Seuls le fond étoilé et les icônes sont cachés aux technologies d'assistance ; les boutons « Modifier » du panneau sont transparents (`opacity: 0`) mais restent atteignables et apparaissent au focus. |
 | 10.9 | Information pas donnée par la forme, la taille ou la position seules | C | La taille des étoiles (palier majeur) et leur position (domaine) sont dites dans leur description et dans la vue en liste. |
 | 10.10 | Idem, pour chaque type de contenu | C | Mêmes alternatives. |
-| 10.11 | Pas de défilement à 320 px de large ou 256 px de haut | **NC** | À 1024 × 256 : rien ne sort de la fenêtre (le panneau défile en interne). À 320 × 640 : P6 et P7 conformes ; P1 et P2 coupent trois boutons et superposent le bandeau au titre (défaut D1). |
+| 10.11 | Pas de défilement à 320 px de large ou 256 px de haut | C | À 1024 × 256 : rien ne sort de la fenêtre (le panneau défile en interne). À 320 × 640 : P6 et P7 conformes ; P1 et P2 conformes depuis la correction de D1 : rien ne dépasse à droite et la liste commence sous la barre d'outils (`e2e/parcours.spec.ts`, « petit écran »). |
 | 10.12 | Espacement du texte sans perte | **À exécuter** | Espacements du WCAG (interligne 1,5, lettres 0,12 em, mots 0,16 em, paragraphes 2 em) appliqués à P1 en 1280 × 800 : aucune nouvelle troncature. Restent P2 à P7. |
 | 10.13 | Contenus additionnels au survol ou au focus contrôlables | C | Seules des infobulles natives (`title`), gérées par le navigateur ; les boutons révélés au survol ne masquent aucun contenu. |
 | 10.14 | Contenus additionnels CSS accessibles au clavier et au pointeur | C | Boutons du panneau révélés au survol **et** au focus (`.group:focus-within .reveal-on-hover`), toujours visibles sur écran tactile (`tests/styles.test.ts`, `tests/components/Sidebar.test.tsx`). |
@@ -222,7 +228,7 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 
 | Critère | Sujet | Statut | Constat et preuve |
 | ------- | ----- | ------ | ----------------- |
-| 11.1 | Champ avec une étiquette | **NC** | P4, P6, P7 : chaque champ a son `<label>` (36 champs dans P4, aucun sans nom). P5 : « Nom du domaine » et « Nom du centre » sans étiquette visible (défaut D4). |
+| 11.1 | Champ avec une étiquette | C | P4, P6, P7 : chaque champ a son `<label>` (36 champs dans P4, aucun sans nom). P5 : « Nom du domaine » et « Nom du centre » ont une étiquette visible depuis la correction de D4 (`tests/components/DomainEditor.test.tsx`, `HubEditor.test.tsx`). |
 | 11.2 | Étiquette pertinente | C | « Email », « Mot de passe », « Titre », « Description (facultatif) », « Domaine », « Importance »… |
 | 11.3 | Étiquettes cohérentes entre pages | C | « Email » et « Mot de passe » identiques sur P6 et P7. |
 | 11.4 | Étiquette accolée au champ | C | Étiquettes placées au-dessus du champ, dans le même `<label>`. |
@@ -246,7 +252,7 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 | 12.4 | Accès au plan du site | NA | Idem. |
 | 12.5 | Accès au moteur de recherche | NA | Pas de moteur de recherche. |
 | 12.6 | Zones de regroupement atteignables ou évitables | C | Régions `<aside>`, `<nav>`, `<main>` et lien d'évitement. |
-| 12.7 | Lien d'évitement vers le contenu principal | **NC** | P1 à P7 : « Aller au contenu » mène à `<main id="contenu">` (`e2e/parcours.spec.ts`). P8 : la cible `#contenu` n'existe pas (défaut D5). |
+| 12.7 | Lien d'évitement vers le contenu principal | C | P1 à P8 : « Aller au contenu » mène à `<main id="contenu">` (`e2e/parcours.spec.ts`) ; P8 depuis la correction de D5. |
 | 12.8 | Ordre de tabulation cohérent | C | Ordre du DOM, aucun `tabindex` positif ; focus retenu dans le formulaire et rendu à l'élément d'origine (`components/useModalFocus.ts`, `e2e/parcours.spec.ts`). |
 | 12.9 | Pas de piège au clavier | C | On sort de chaque fenêtre par Échap, « Fermer » ou « Annuler » (tests de composants, `e2e/parcours.spec.ts`). |
 | 12.10 | Raccourcis à touche unique contrôlables | NA | Aucun raccourci à touche unique : seuls Échap, Tab et les flèches sur l'élément qui a le focus. |
@@ -266,5 +272,5 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 | 13.8 | Contenus en mouvement contrôlables | C | Bouton « Mettre les animations en pause », retenu entre les visites, et respect de `prefers-reduced-motion` (`e2e/parcours.spec.ts`, `tests/components/AnimationToggle.test.tsx`, `MotionProvider.test.tsx`). Le bouton est hors écran à 320 px : traité en 10.11 (D1). |
 | 13.9 | Pas d'orientation imposée | C | Aucune règle ni manifeste ne bloque l'orientation. |
 | 13.10 | Alternative aux gestes complexes | C | Pincer ou glisser pour zoomer et déplacer le ciel : boutons « Zoomer », « Dézoomer », « Recentrer » ; glisser un centre : flèches ; glisser un domaine : « Monter » / « Descendre ». |
-| 13.11 | Actions au pointeur annulables | **NC** | Le formulaire d'un palier se ferme dès l'appui sur son fond, saisie perdue (défaut D2). Ailleurs, les actions se déclenchent au relâchement (boutons natifs) ; le glisser d'un centre commence à l'appui mais ne s'applique qu'au relâchement. |
+| 13.11 | Actions au pointeur annulables | C | Le fond du formulaire d'un palier ne le ferme qu'au relâchement, si l'appui a eu lieu sur le fond, et jamais après une saisie (correction de D2, `tests/components/StarForm.test.tsx`). Ailleurs, les actions se déclenchent au relâchement (boutons natifs) ; le glisser d'un centre commence à l'appui mais ne s'applique qu'au relâchement. |
 | 13.12 | Pas de fonction déclenchée par le mouvement de l'appareil | NA | Aucune. |

@@ -21,9 +21,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - `docs/grille-rgaa.md` : grille d'audit des 106 critères du RGAA 4.1.2 (54 conformes, 7 non conformes, 41 non applicables, 4 à exécuter) et défauts relevés.
 - Scopes OAuth 2.0 `sky:read` et `sky:write` : `POST /api/v1/auth/token` accepte le paramètre `scope` et renvoie le scope accordé (`invalid_scope` pour un scope inconnu) ; chaque opération exige son scope et répond **403** `insufficient_scope` sinon, avec l'en-tête `WWW-Authenticate` et l'événement `api.scope_refused` au journal ; les Server Actions exigent `sky:write`. Le contrat OpenAPI déclare les scopes, exige `sky:read` à la racine et `sky:write` sur chaque écriture, et décrit 401 et 403 sur chaque opération protégée. La migration `supabase/migrations/0004_token_scopes.sql` enregistre le scope d'un jeton limité (une seule fois, sans modification possible) et fait vérifier le même scope par les politiques des cinq tables du ciel ; elle est à exécuter dans Supabase.
 - Requêtes de refus enregistrées pour VS Code et REST Client dans `http/` : sans jeton, mauvais rôle ou scope, objet d'un autre. `tests/security/http-requests.test.ts` les exécute contre les routes et vérifie le résultat annoncé par chacune ; le passage à la main sur la preview reste à faire (tableau de `http/README.md`).
+- `docs/cahier-de-recettes.md` : 43 scénarios de recette (fonctionnalités, règles métier, comptes, API, sécurité, accessibilité), avec le résultat attendu, le test qui vérifie chacun et son résultat ; critères d'acceptation et procédure pour rejouer la recette.
+- `docs/plan-de-correction.md` : démarche de traitement d'une anomalie (test qui la reproduit, correction, non-régression), échelle de gravité, registre des 15 anomalies corrigées et 5 corrections planifiées.
+- Page 404 et page d'erreur du site, en français (`app/not-found.tsx`, `app/error.tsx`) ; la page d'erreur propose de réessayer et montre la référence de l'erreur, jamais son message.
 
 ### Modifié
 
+- `docs/grille-rgaa.md` après la correction des défauts D1 à D5 : 61 critères conformes, aucun non conforme, 41 non applicables, 4 à exécuter ; `docs/owasp-top-10.md` renvoie au plan de correction pour le suivi de ses corrections.
 - Toutes les pages sont rendues à chaque requête (et non plus servies depuis une coquille statique), pour que leurs scripts portent le nonce de la Content-Security-Policy.
 - Matrice des droits de `docs/securite-api.md` réécrite par point d'entrée : chaque route de l'API, page, route du serveur et Server Action (40 lignes), avec sa règle de propriété et la réponse du visiteur, du propriétaire et d'un autre utilisateur ; `tests/security/matrice.test.ts` la compare au code et au contrat.
 - Vérification des jetons : `lib/supabase/jwt.ts` (bibliothèque `jose`) remplace `getClaims()` pour l'API, le site et le proxy. Seul l'algorithme `ES256` de la clé ECC P-256 du projet est accepté ; la signature est vérifiée avec la JWKS du projet, `iss`, `aud`, `exp`, `sub`, `role` et `session_id` sont contrôlés. Si les clés ne peuvent pas être lues, la réponse est 503 et non 401.
@@ -32,6 +36,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ### Corrigé
 
+- Affichage à 320 px de large : la barre d'outils, la légende et la vue en liste restent dans la fenêtre, et le bandeau de démonstration ne recouvre plus le titre de la liste (RGAA 10.11).
+- Le formulaire d'un palier ne se ferme plus à l'appui sur son fond, seulement sur un clic complet, et jamais après une saisie (RGAA 13.11).
+- Liens « Créer mon ciel », « Connexion » et « Inscription » soulignés en permanence, et non plus au survol seulement (RGAA 10.6).
+- Étiquette visible pour les champs « Nom du domaine » et « Nom du centre » (RGAA 11.1).
+- Adresse inconnue : page 404 en français, avec la cible du lien « Aller au contenu », sans violation de la Content-Security-Policy (RGAA 8.7, 9.2, 12.7 ; OWASP A10).
 - Accessibilité au clavier et aux lecteurs d'écran : anneau de focus visible partout, focus retenu dans le formulaire d'un palier et rendu à l'élément d'origine, boutons du panneau atteignables au clavier, choix « Importance » et prérequis nommés, consigne du mot de passe et erreur de progression reliées à leur champ, textes pâles et bords de champs portés aux seuils de contraste.
 - Texte visible des étoiles retrouvé dans leur nom accessible (WCAG 2.5.3), défaut relevé par l'audit axe.
 

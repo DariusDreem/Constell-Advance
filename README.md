@@ -79,6 +79,11 @@ Avant le premier `npm run test:e2e`, `npx playwright install chromium` télécha
 test. Ce que couvrent ces tests, et les parcours avec compte qui restent manuels :
 [docs/tests-de-bout-en-bout.md](docs/tests-de-bout-en-bout.md).
 
+La recette rassemble tous ces tests. Le [cahier de recettes](docs/cahier-de-recettes.md) liste
+chaque scénario, son résultat attendu, le test qui le vérifie et son résultat. Le
+[plan de correction](docs/plan-de-correction.md) décrit le traitement d'une anomalie et tient le
+registre des anomalies corrigées et des corrections planifiées.
+
 ## API REST
 
 L'API expose le même ciel que le site, avec les mêmes règles : elles sont écrites une seule fois,
@@ -548,7 +553,9 @@ en sont exemptés, comme le permet le WCAG.
   la description de chaque étoile et dans la vue en liste.
 - Ces vérifications sont automatiques, y compris l'audit axe des pages (WCAG 2.2 A et AA, voir
   [docs/tests-de-bout-en-bout.md](docs/tests-de-bout-en-bout.md)). La grille RGAA
-  ([docs/grille-rgaa.md](docs/grille-rgaa.md)) relève 5 défauts (affichage à 320 px, liens
+  ([docs/grille-rgaa.md](docs/grille-rgaa.md)) relevait 5 défauts (affichage à 320 px, liens
   repérés par la couleur seule, fermeture du formulaire à l'appui, champs du panneau sans
-  étiquette visible, page 404) ; la restitution par lecteur d'écran, la validation HTML et le
-  zoom réel à 200 % restent à exécuter.
+  étiquette visible, page 404), corrigés depuis, chacun avec son test
+  ([docs/plan-de-correction.md](docs/plan-de-correction.md#3-registre-des-anomalies)). La
+  restitution par lecteur d'écran, la validation HTML et le zoom réel à 200 % restent à
+  exécuter.
