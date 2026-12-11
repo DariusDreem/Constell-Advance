@@ -90,21 +90,23 @@ export async function loadSky(
   supabase: SupabaseClient,
   user: AccountUser,
 ): Promise<ConstellationData> {
+  // Each read names the user, on top of row level security (see lib/services/rows.ts).
   const [placedHubs, settings, stars, links] = await Promise.all([
-    supabase.from("hubs").select("id, name, position, x, y").order("position"),
-    supabase.from("sky_settings").select("main_x, main_y").maybeSingle(),
+    supabase.from("hubs").select("id, name, position, x, y").eq("user_id", user.id).order("position"),
+    supabase.from("sky_settings").select("main_x, main_y").eq("user_id", user.id).maybeSingle(),
     supabase
       .from("stars")
       .select(
         "id, domain_id, secondary_domain_id, title, description, tier, achieved_at, current_value, target_value, unit, created_at",
       )
+      .eq("user_id", user.id)
       .order("created_at"),
-    supabase.from("star_prerequisites").select("star_id, prerequisite_id"),
+    supabase.from("star_prerequisites").select("star_id, prerequisite_id").eq("user_id", user.id),
   ]);
   // Each migration adds a feature; without it, the sky works without that feature.
   const positionsEnabled = !placedHubs.error && !settings.error;
   const hubs = placedHubs.error
-    ? await supabase.from("hubs").select("id, name, position").order("position")
+    ? await supabase.from("hubs").select("id, name, position").eq("user_id", user.id).order("position")
     : placedHubs;
   const hubsEnabled = !hubs.error;
   const mainRow = positionsEnabled
@@ -117,6 +119,7 @@ export async function loadSky(
   const domains = await supabase
     .from("domains")
     .select(hubsEnabled ? "id, name, color, position, hub_id" : "id, name, color, position")
+    .eq("user_id", user.id)
     .order("position");
 
   if (domains.error || stars.error || links.error) {

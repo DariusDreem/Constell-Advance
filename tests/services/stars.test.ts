@@ -226,6 +226,7 @@ describe("saveStar : création et modification", () => {
         operation: "delete",
         filters: [
           { kind: "eq", column: "star_id", value: STAR_SEMI },
+          { kind: "eq", column: "user_id", value: ALICE.id },
           { kind: "in", column: "prerequisite_id", values: [STAR_10KM] },
         ],
       }),

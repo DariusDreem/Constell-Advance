@@ -382,7 +382,7 @@
           "Centres"
         ],
         "summary": "Placer des centres à la main",
-        "description": "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel.",
+        "description": "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel. Un identifiant qui n'est pas un centre de l'utilisateur refuse toute la requête (**404**) : aucune position n'est enregistrée.",
         "requestBody": {
           "required": true,
           "content": {
@@ -405,6 +405,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -772,6 +775,7 @@
           "Domaines"
         ],
         "summary": "Réordonner les domaines",
+        "description": "Un identifiant qui n'est pas un domaine de l'utilisateur refuse toute la requête (**404**) : aucun domaine n'est déplacé.",
         "requestBody": {
           "required": true,
           "content": {
@@ -794,6 +798,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"

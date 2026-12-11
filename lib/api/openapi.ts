@@ -281,9 +281,11 @@ export function buildOpenApiDocument() {
           tag: "Centres",
           summary: "Placer des centres à la main",
           description:
-            "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel.",
+            "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel. " +
+            "Un identifiant qui n'est pas un centre de l'utilisateur refuse toute la requête " +
+            "(**404**) : aucune position n'est enregistrée.",
           requestBody: jsonBody("HubPlacement"),
-          responses: { 204: ok("Positions enregistrées."), ...errors(WRITE_ERRORS) },
+          responses: { 204: ok("Positions enregistrées."), ...errors([...WRITE_ERRORS, 404]) },
         }),
         delete: operation({
           operationId: "resetHubPlacement",
@@ -308,8 +310,11 @@ export function buildOpenApiDocument() {
           writes: true,
           tag: "Domaines",
           summary: "Réordonner les domaines",
+          description:
+            "Un identifiant qui n'est pas un domaine de l'utilisateur refuse toute la requête " +
+            "(**404**) : aucun domaine n'est déplacé.",
           requestBody: jsonBody("DomainOrder"),
-          responses: { 204: ok("Ordre enregistré."), ...errors(WRITE_ERRORS) },
+          responses: { 204: ok("Ordre enregistré."), ...errors([...WRITE_ERRORS, 404]) },
         }),
       },
       ...collectionPaths({
