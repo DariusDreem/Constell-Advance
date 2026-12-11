@@ -51,6 +51,20 @@ test.describe("Content-Security-Policy", () => {
     expect(await violations()).toEqual([]);
   });
 
+  test("la page 404 s'affiche sans violation", async ({ page }) => {
+    // Arrange: Next.js's default 404 page had an inline style without nonce, blocked.
+    const violations = await watchViolations(page);
+
+    // Act
+    const response = await page.goto("/page-inexistante");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+    // Assert
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()["content-security-policy"]).toMatch(/'nonce-[^']+' 'strict-dynamic'/);
+    expect(await violations()).toEqual([]);
+  });
+
   test("la documentation Swagger fonctionne sous sa propre politique", async ({ page }) => {
     // Arrange: the page loads Swagger UI from jsDelivr (pinned version, SRI).
     const violations = await watchViolations(page);

@@ -68,4 +68,13 @@ test.describe("audit axe, WCAG 2.2 A et AA", () => {
     // Act & Assert
     await audit(page, testInfo, "inscription");
   });
+
+  test("page 404", async ({ page }, testInfo) => {
+    // Arrange
+    await page.goto("/page-inexistante");
+    await expect(page.getByRole("heading", { level: 1, name: "Cette page n'existe pas" })).toBeVisible();
+
+    // Act & Assert
+    await audit(page, testInfo, "404");
+  });
 });

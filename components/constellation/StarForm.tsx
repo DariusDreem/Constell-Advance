@@ -58,6 +58,11 @@ export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFo
     editing?.prerequisiteIds ?? request.prerequisiteIds ?? [],
   );
   const [error, setError] = useState<string | null>(null);
+  // The backdrop closes the form only on a full click on it (pressed and
+  // released there), and never once something was typed: the visitor can
+  // still cancel a press by moving away before releasing (RGAA 13.11).
+  const pressedOnBackdrop = useRef(false);
+  const edited = useRef(false);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -146,12 +151,20 @@ export function StarForm({ request, domains, stars, onSubmit, onCancel }: StarFo
     <div
       className="absolute inset-0 z-40 grid place-items-center bg-black/55 p-4 backdrop-blur-sm"
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onCancel();
+        pressedOnBackdrop.current = event.target === event.currentTarget;
+      }}
+      onPointerUp={(event) => {
+        const fullClick = pressedOnBackdrop.current && event.target === event.currentTarget;
+        pressedOnBackdrop.current = false;
+        if (fullClick && !edited.current) onCancel();
       }}
     >
       <form
         ref={formRef}
         onSubmit={submit}
+        onChange={() => {
+          edited.current = true;
+        }}
         role="dialog"
         aria-modal="true"
         aria-label={editing ? "Modifier le palier" : "Nouveau palier"}

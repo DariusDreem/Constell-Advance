@@ -481,6 +481,69 @@ describe("StarForm", () => {
       expect(onCancel).toHaveBeenCalledOnce();
     });
 
+    it("ne se ferme pas à l'appui sur le fond, seulement au relâchement", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const { onCancel } = renderForm();
+      const backdrop = screen.getByRole("dialog").parentElement as HTMLElement;
+
+      // Act
+      await user.pointer({ keys: "[MouseLeft>]", target: backdrop });
+
+      // Assert
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+      // Act
+      await user.pointer({ keys: "[/MouseLeft]", target: backdrop });
+
+      // Assert
+      expect(onCancel).toHaveBeenCalledOnce();
+    });
+
+    it("un appui annulé en glissant hors du fond ne ferme pas la fenêtre", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const { onCancel } = renderForm();
+      const backdrop = screen.getByRole("dialog").parentElement as HTMLElement;
+
+      // Act: pressed on the backdrop, released in the form, then the reverse
+      await user.pointer([
+        { keys: "[MouseLeft>]", target: backdrop },
+        { target: titleField() },
+        { keys: "[/MouseLeft]" },
+      ]);
+      await user.pointer([
+        { keys: "[MouseLeft>]", target: titleField() },
+        { target: backdrop },
+        { keys: "[/MouseLeft]" },
+      ]);
+
+      // Assert
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it("ne se ferme pas d'un clic sur le fond une fois une saisie faite", async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const { onCancel } = renderForm();
+      const backdrop = screen.getByRole("dialog").parentElement as HTMLElement;
+
+      // Act
+      await user.type(titleField(), "Courir un trail");
+      await user.pointer({ keys: "[MouseLeft]", target: backdrop });
+
+      // Assert: the typed title is still there
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(titleField()).toHaveValue("Courir un trail");
+
+      // Act: the explicit buttons still close it
+      await user.click(screen.getByRole("button", { name: "Annuler" }));
+
+      // Assert
+      expect(onCancel).toHaveBeenCalledOnce();
+    });
+
     it("cesse d'écouter Échap une fois fermé", async () => {
       // Arrange
       const user = userEvent.setup();

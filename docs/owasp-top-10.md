@@ -61,7 +61,7 @@ document s'y réfère au lieu de le répéter.
 | A07 Authentification | Oui | Partiel | Cookies de session lisibles en JavaScript ; pas de MFA ; politique de mot de passe Supabase **À exécuter** |
 | A08 Intégrité | Oui | Couvert | Épinglage des actions par SHA (voir A03) |
 | A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions non journalisées |
-| A10 Conditions exceptionnelles | Oui | Partiel | Page 404 par défaut de Next.js, en anglais, bloquée en partie par la CSP |
+| A10 Conditions exceptionnelles | Oui | Partiel | Erreurs 500 absentes du journal de sécurité ; la page 404 par défaut est remplacée (lot 9) |
 
 Aucun risque n'est sans objet : Constellation est une application multi-utilisateur exposée sur
 internet, avec une API, une base de données et une chaîne de build. Seule la partie SSRF de A01
@@ -291,7 +291,8 @@ attempts refused for being too many »), `tests/validation.test.ts`, `e2e/parcou
 
 **Ce qui reste**
 
-- **Recommandation (lot 9)** : les cookies de session sont lisibles par JavaScript
+- **Recommandation, planifiée** (P-01 du [plan de correction](plan-de-correction.md#4-corrections-planifiées)) :
+  les cookies de session sont lisibles par JavaScript
   (`httpOnly: false`, réglage par défaut de `@supabase/ssr`, prévu pour le client navigateur).
   Le site n'utilise jamais de client Supabase dans le navigateur : toutes les lectures passent
   par le serveur. Les cookies peuvent donc passer en `httpOnly: true` (et `secure: true`) ; un
@@ -375,12 +376,16 @@ cas E2E-C09 (perte de réseau, **À exécuter**).
 
 **Ce qui reste**
 
-- **Défaut constaté** : pas de `app/error.tsx` ni de `app/not-found.tsx`. Une adresse inconnue
+- **Défaut constaté, corrigé au lot 9** (anomalie A-15 du
+  [plan de correction](plan-de-correction.md#3-registre-des-anomalies)) : pas de `app/error.tsx`
+  ni de `app/not-found.tsx`. Une adresse inconnue
   affiche la page 404 par défaut de Next.js, en anglais, et la console y signale une violation de
   la CSP : un style inline de cette page, sans nonce, est bloqué. Chaque 404 risque donc de
   produire un faux rapport `csp.violation`, qui noie les vrais. La page ne divulgue rien, mais
   elle n'est pas accessible non plus (défaut D5 de [grille-rgaa.md](grille-rgaa.md#défauts-relevés)).
-  Correction : `app/not-found.tsx` et `app/error.tsx` propres au site, en français.
+  Correction : `app/not-found.tsx` et `app/error.tsx` propres au site, en français. La page
+  d'erreur montre la référence de l'erreur (`digest`), jamais son message. `e2e/securite.spec.ts`
+  vérifie que la page 404 s'affiche sans violation de la CSP.
 - **Recommandation** : les erreurs 500 ne sont écrites que par la sortie d'erreur par défaut ;
   les inclure dans le journal de sécurité (événement `api.error`, sans détail sensible)
   permettrait de les compter et d'alerter (A09).
@@ -389,15 +394,17 @@ cas E2E-C09 (perte de réseau, **À exécuter**).
 
 ## Corrections proposées pour le lot 9
 
-Aucun de ces points n'a été corrigé dans ce lot, qui ne fait que documenter.
+Ces points ont été relevés au lot 8, qui ne faisait que documenter. Leur suivi est dans le
+[plan de correction](plan-de-correction.md).
 
-| Priorité | Correction | Risque |
-| -------- | ---------- | ------ |
-| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 |
-| Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 |
-| Moyenne | Alerte sur les événements `warn` du journal (log drain ou alerte Vercel) ; événement `auth.logout` | A09 |
-| Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 |
-| Moyenne | `app/not-found.tsx` et `app/error.tsx` en français, sans violation de la CSP | A10, A02 |
+| Priorité | Correction | Risque | Suivi |
+| -------- | ---------- | ------ | ----- |
+| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 | Planifiée (P-01) |
+| Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 | Planifiée (P-02) |
+| Moyenne | Alerte sur les événements `warn` du journal (log drain ou alerte Vercel) ; événement `auth.logout` | A09 | Planifiée (P-03) |
+| Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Planifiée (P-04) |
+| Moyenne | `app/not-found.tsx` et `app/error.tsx` en français, sans violation de la CSP | A10, A02 | Faite au lot 9 (A-15) |
+| Basse | Erreurs 500 de l'API au journal de sécurité (événement `api.error`) | A09, A10 | Planifiée (P-05) |
 
 Les vérifications **À exécuter** (preview Vercel, tableau de bord Supabase, réglages GitHub)
 demandent un accès que ce lot n'utilise pas ; elles restent à faire par le propriétaire du projet.

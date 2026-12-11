@@ -33,6 +33,19 @@ describe("DomainEditor", () => {
     expect(input).toHaveAttribute("maxLength", "40");
   });
 
+  it("nomme le champ par une étiquette visible, qui reste quand le champ est rempli (RGAA 11.1)", () => {
+    // Act
+    renderEditor({ initialName: "Sport" });
+
+    // Assert
+    const input = screen.getByRole("textbox", { name: "Nom du domaine" });
+    const label = screen.getByText("Nom du domaine");
+    expect(label).toBeVisible();
+    expect(label.closest("label")).toContainElement(input);
+    expect(input).not.toHaveAttribute("aria-label");
+    expect(input).toHaveAttribute("placeholder", "ex. Sportif");
+  });
+
   it("propose les huit couleurs de la palette, la couleur actuelle cochée", () => {
     // Act
     renderEditor({ initialColor: CIEL });
