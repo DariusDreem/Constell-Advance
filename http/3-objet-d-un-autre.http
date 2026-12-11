@@ -3,7 +3,8 @@
 # Alice crée un centre, un domaine et un palier, et place son centre ; Bob vise
 # ensuite chacun d'eux, par chaque opération protégée de l'API. L'objet d'Alice
 # répond 404 à Bob, comme s'il n'existait pas, et reste intact. À la fin, Alice
-# supprime ce qu'elle a créé.
+# supprime ce qu'elle a créé, et chacun ferme sa session : Bob ne peut viser que
+# la sienne.
 #
 # Deux comptes de test, pas vos vrais comptes : le placement à la main d'un centre
 # fige la disposition du ciel d'Alice tant que le centre existe.
@@ -284,5 +285,34 @@ x-vercel-protection-bypass: {{bypass}}
 ### 3.27 Nettoyage : Alice supprime son centre
 # Attendu : 204
 DELETE {{api}}/hubs/{{centre.response.body.$.id}}
+Authorization: Bearer {{alice.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.28 Bob ferme sa session
+# Attendu : 204 : son jeton de rafraîchissement ne sert plus ; aucun paramètre ne vise une autre session
+POST {{api}}/auth/logout
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.29 Bob tente de renouveler son jeton
+# Attendu : 400, "error": "invalid_grant" : sa session est fermée
+POST {{api}}/auth/token
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "grant_type": "refresh_token",
+  "refresh_token": "{{bob.response.body.$.refresh_token}}"
+}
+
+### 3.30 Le jeton d'accès de Bob vit jusqu'à son expiration
+# Attendu : 200 : un JWT ne se retire pas ; le serveur n'en accepte aucun émis pour plus d'une heure
+GET {{api}}/sky
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.31 Nettoyage : Alice ferme sa session
+# Attendu : 204
+POST {{api}}/auth/logout
 Authorization: Bearer {{alice.response.body.$.access_token}}
 x-vercel-protection-bypass: {{bypass}}

@@ -191,6 +191,40 @@ describe("verifyAccessToken : claims", () => {
   });
 });
 
+describe("verifyAccessToken : durée de vie", () => {
+  const now = () => Math.floor(Date.now() / 1000);
+
+  it("accepte un jeton émis pour une heure, la durée par défaut de Supabase", async () => {
+    // Act
+    const check = await verifyAccessToken(await sign(claims({ iat: now(), exp: now() + 3600 })), issuer);
+
+    // Assert
+    expect(check).toMatchObject({ ok: true });
+  });
+
+  it("tolère une horloge de Supabase un peu en avance (une minute au plus)", async () => {
+    // Act
+    const check = await verifyAccessToken(await sign(claims({ iat: now() + 30, exp: now() + 30 + 3600 })), issuer);
+
+    // Assert
+    expect(check).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["émis pour une heure et une seconde", () => claims({ iat: now(), exp: now() + 3601 }), "claim:lifetime"],
+    ["émis pour un an, même tout juste émis", () => claims({ iat: now(), exp: now() + 365 * 24 * 3600 }), "claim:lifetime"],
+    ["émis il y a deux heures pour trois heures", () => claims({ iat: now() - 7200, exp: now() + 3600 }), "claim:lifetime"],
+    ["iat absent : sa durée de vie est inconnue", () => without("iat"), "claim:iat"],
+    ["iat dans le futur, au-delà d'une minute", () => claims({ iat: now() + 120, exp: now() + 120 + 3600 }), "claim:iat"],
+  ])("refuse un jeton %s", async (_case, payload, rule) => {
+    // Act
+    const check = await verifyAccessToken(await sign(payload()), issuer);
+
+    // Assert
+    expect(check).toEqual({ ok: false, reason: "invalid", rule });
+  });
+});
+
 describe("verifyAccessToken : clés indisponibles", () => {
   it.each([
     ["le réseau ne répond pas", new TypeError("fetch failed")],
