@@ -1,0 +1,89 @@
+# Requêtes de refus, à lancer à la main
+
+Ces fichiers enregistrent les requêtes qui vérifient à la main les refus de l'API, contre un vrai
+déploiement avec Supabase :
+
+| Fichier                                              | Refus vérifié                                   | Réponse attendue |
+| ---------------------------------------------------- | ----------------------------------------------- | ---------------- |
+| [`1-sans-jeton.http`](1-sans-jeton.http)             | Sans jeton, jeton mal formé, non signé, altéré  | 401              |
+| [`2-mauvais-role.http`](2-mauvais-role.http)         | Jeton `sky:read` qui écrit, rôle `anon`, scope inconnu, Supabase appelé directement | 403, 401, 400 |
+| [`3-objet-d-un-autre.http`](3-objet-d-un-autre.http) | Bob vise le centre, le domaine et le palier d'Alice, par chaque opération protégée | 404 (400 ou 409 pour une création qui les cite) |
+
+Chaque requête annonce son résultat sur sa ligne `# Attendu :`. Une requête témoin montre aussi
+que la même demande, faite correctement, passe (1.9, 2.2, 3.24, 3.25) : les refus viennent bien des
+contrôles et pas d'une requête mal écrite.
+
+Client : **VS Code** avec l'extension **REST Client** (`humao.rest-client`). Les fichiers
+utilisent ses requêtes nommées (`# @name alice`, puis `{{alice.response.body.$.access_token}}`),
+que le client HTTP de JetBrains ne lit pas.
+
+## Préparer
+
+1. Sur le site visé (la preview Vercel de la branche), créer **deux comptes de test**, Alice et
+   Bob, et confirmer leur email. Pas vos vrais comptes : le fichier 3 crée puis supprime un centre,
+   un domaine et un palier dans le ciel d'Alice.
+2. La migration `0004_token_scopes.sql` doit être exécutée dans Supabase : sans elle, un jeton
+   `sky:read` ne peut pas être émis (2.1 répond 503).
+3. Créer le fichier `http/.env`, que `.gitignore` exclut déjà (`.env*`), avec ces lignes :
+
+   ```dotenv
+   BASE_URL=https://<preview>.vercel.app
+   ALICE_EMAIL=
+   ALICE_PASSWORD=
+   BOB_EMAIL=
+   BOB_PASSWORD=
+   SUPABASE_URL=https://<projet>.supabase.co
+   SUPABASE_ANON_KEY=
+   VERCEL_BYPASS=
+   ```
+
+   - Les mots de passe sont insérés dans un corps JSON : ils ne doivent contenir ni `"` ni `\`.
+   - `SUPABASE_ANON_KEY` est la clé **publique** du projet (anon ou publishable), celle que le
+     navigateur reçoit déjà. Jamais la clé `service_role`.
+   - `VERCEL_BYPASS` reste vide, sauf si la preview est protégée par Vercel (*Deployment
+     Protection*) : y mettre alors le secret de *Protection Bypass for Automation*.
+4. Vérifier que `git status` ne liste pas `http/.env`.
+
+## Lancer
+
+Ouvrir un fichier dans VS Code et cliquer sur **Send Request** au-dessus de chaque requête, dans
+l'ordre : les requêtes suivantes reprennent les jetons et les identifiants obtenus par les
+premières. Les trois fichiers sont indépendants.
+
+- **Un 401 de l'API** est un JSON (`application/problem+json`) avec l'en-tête
+  `WWW-Authenticate: Bearer realm="constellation"`. Une page HTML « Vercel Authentication » est
+  un refus de Vercel, avant l'API : renseigner `VERCEL_BYPASS`.
+- **Journal** : les refus 401 et 403 apparaissent dans les journaux de la fonction sur Vercel
+  (*Logs*), en JSON avec `"type":"security"` : `api.unauthenticated` pour les 401,
+  `api.scope_refused` pour les 403, `auth.token.refused` pour une demande de jeton refusée.
+  Aucun jeton ni mot de passe n'y figure.
+- **Historique** : REST Client garde l'historique des requêtes envoyées, en-têtes
+  `Authorization` compris. Les jetons expirent avec la durée de vie des JWT du projet (une heure
+  par défaut) ; la commande *Rest Client: Clear Request History* efface cet historique.
+
+## Vérifié automatiquement
+
+`tests/security/http-requests.test.ts` lance ces trois fichiers tels quels contre les vraies
+routes de l'API, avec la base simulée en mémoire et un Supabase Auth simulé : chaque requête doit
+obtenir le statut de sa ligne `# Attendu :` et les champs JSON qu'elle cite. Le test vérifie
+aussi que le fichier 3 vise chacune des opérations protégées du contrat, et que les fichiers ne
+contiennent ni jeton ni mot de passe. Seule la 2.10, qui appelle Supabase directement, n'est pas
+lancée par le test.
+
+Ce test ne remplace pas le passage à la main : la vérification des vrais jetons (ES256, `iss`,
+`aud`), la row level security et la migration 0004 ne se constatent que sur le projet Supabase
+réel.
+
+## Résultats sur la preview
+
+| Fichier                   | Requêtes   | Attendu                                                         | Obtenu        |
+| ------------------------- | ---------- | --------------------------------------------------------------- | ------------- |
+| `1-sans-jeton.http`       | 1.1 à 1.6, 1.8 | 401 avec `WWW-Authenticate: Bearer realm="constellation"`  | **À exécuter** |
+| `1-sans-jeton.http`       | 1.9, 1.10  | 200                                                             | **À exécuter** |
+| `2-mauvais-role.http`     | 2.3, 2.4, 2.5, 2.7 | 403 `insufficient_scope`                                | **À exécuter** |
+| `2-mauvais-role.http`     | 2.6        | 200, `"scope": "sky:read"` malgré la demande d'écriture         | **À exécuter** |
+| `2-mauvais-role.http`     | 2.8, 2.9   | 400 `invalid_scope`, 401                                        | **À exécuter** |
+| `2-mauvais-role.http`     | 2.10       | 403, code `42501` : la base refuse l'écriture                   | **À exécuter** |
+| `3-objet-d-un-autre.http` | 3.7 à 3.16, 3.18 | 404                                                       | **À exécuter** |
+| `3-objet-d-un-autre.http` | 3.19 à 3.21 | 400, 400, 409                                                  | **À exécuter** |
+| `3-objet-d-un-autre.http` | 3.22 à 3.25 | 200, sans les objets d'Alice pour Bob ; objets d'Alice intacts | **À exécuter** |
