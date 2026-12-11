@@ -55,7 +55,7 @@ document s'y réfère au lieu de le répéter.
 | A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes **À exécuter** (E2E-C08) |
 | A02 Mauvaise configuration | Oui | Partiel | HSTS laissé à Vercel et réglages du projet Supabase : **À exécuter** |
 | A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ni de `npm audit` en CI |
-| A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; jeton réel du projet à constater sur la preview **À exécuter** |
+| A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; jeton réel du projet à constater en production **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
 | A07 Authentification | Oui | Partiel | Cookies de session lisibles en JavaScript ; pas de MFA ; politique de mot de passe Supabase **À exécuter** |
@@ -213,7 +213,10 @@ contrôle est obligatoire pour fusionner dans `main` ;
   `createServerClient` (voir aussi A07).
 - **Relevé le 2026-12-11** : le projet signe ses JWT avec une clé asymétrique ECC P-256 ; le
   serveur n'accepte donc que `ES256` et vérifie localement avec la clé publique.
-- **À exécuter** : sur la preview, constater qu'un vrai jeton du projet est accepté (l'`iss` émis
+- **Constaté le 2026-12-11 en production** : un jeton `HS256` ou d'une clé inconnue est refusé
+  (401), et le serveur lit bien les clés publiques du projet depuis Vercel. Un JWT non signé est
+  refusé par Vercel avant l'API (403).
+- **À exécuter** : en production, constater qu'un vrai jeton du projet est accepté (l'`iss` émis
   par Supabase doit être l'URL configurée suivie de `/auth/v1`).
 
 ## A05 : Injection

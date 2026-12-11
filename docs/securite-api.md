@@ -89,6 +89,10 @@ envoyé dans le corps d'une requête.
 - **Révocation** : une clé révoquée dans Supabase peut encore être acceptée jusqu'à 20 minutes
   (10 minutes de cache chez Supabase, puis 10 minutes dans le serveur). Pour une révocation
   urgente, redéployer l'application vide le cache du serveur.
+- **Sur Vercel** : une requête dont le jeton Bearer est un JWT non signé (`alg: none`) est refusée
+  par la plateforme avant d'atteindre l'API (403 « Forbidden » en texte brut, constaté en
+  production le 2026-12-11). Le serveur le refuse aussi (401) quand la requête l'atteint, en local
+  ou ailleurs.
 - **Pourquoi pas `getClaims()`** : la fonction de Supabase vérifie la signature et l'expiration,
   mais ni `iss` ni `aud`, et elle suit l'algorithme annoncé par le jeton (pour `HS256`, elle
   interroge le serveur Auth). La vérification est donc faite ici, avec des règles écrites.
@@ -540,7 +544,8 @@ adresse) mais ne la bloque pas.
 | Jeton : algorithme `ES256` imposé, signature, `iss`, `aud`, `exp`, `sub`, `role`, `session_id` ; clés indisponibles → 503 ; cookie vérifié comme le jeton Bearer | `tests/security/jwt.test.ts`, `tests/services/session.test.ts`, `tests/security/proxy.test.ts` | Automatique |
 | Mot de passe : 8 caractères au moins, 72 octets au plus (accents et émojis comptés en octets), refusé avant d'appeler Supabase | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Automatique |
 | Réglages de mot de passe du projet Supabase (mots de passe fuités, longueur, caractères) | Tableau de bord Supabase | **À vérifier** |
-| Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée, la JWKS est joignable depuis Vercel | Preview Vercel avec Supabase : se connecter sur le site, puis appeler `GET /api/v1/sky` avec un jeton | **À exécuter** |
+| Refus sans compte en production : sans jeton, en-tête mal formé, jeton `HS256`, jeton d'une clé inconnue → 401 ; JWT non signé → 403 de Vercel avant l'API ; la JWKS du projet est joignable depuis Vercel | Production, [`http/1-sans-jeton.http`](../http/1-sans-jeton.http) (1.1 à 1.6, 1.10 à 1.12) | Constaté le 2026-12-11 ([résultats](../http/README.md#résultats)) |
+| Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée | Production : se connecter sur le site (son ciel s'affiche, pas la démonstration), puis [`http/1-sans-jeton.http`](../http/1-sans-jeton.http) 1.7 à 1.9 | **À exécuter** |
 | Chaque opération protégée du contrat : 401 sans jeton, 403 en écriture avec `sky:read`, objet d'un autre refusé et intact | `tests/security/access.test.ts` | Automatique |
 | Propriété vérifiée par le serveur même sans row level security ; chaque requête filtre sur `user_id` | `tests/security/ownership.test.ts` | Automatique |
 | Scopes : 403 `insufficient_scope` avant toute lecture, émission, renouvellement, enregistrement unique, refus par la base simulée | `tests/api.test.ts`, `tests/services/session.test.ts`, `tests/security/scopes.test.ts`, `tests/actions/run.test.ts` | Automatique |
