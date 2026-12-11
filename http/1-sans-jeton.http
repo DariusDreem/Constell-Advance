@@ -1,0 +1,87 @@
+# Refus sans jeton valide.
+#
+# Chaque refus est un 401 au format application/problem+json, avec l'en-tête
+# WWW-Authenticate: Bearer realm="constellation". Une page HTML de Vercel à la
+# place veut dire que la preview est protégée : voir http/README.md.
+#
+# Client : VS Code, extension REST Client. Variables : http/.env (voir README).
+
+@api = {{$dotenv BASE_URL}}/api/v1
+@bypass = {{$dotenv VERCEL_BYPASS}}
+
+### 1.1 Lire le ciel sans jeton
+# Attendu : 401, WWW-Authenticate: Bearer realm="constellation"
+GET {{api}}/sky
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.2 Créer un palier sans jeton
+# Attendu : 401, rien n'est créé
+POST {{api}}/stars
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "domainId": "00000000-0000-4000-8000-000000000000",
+  "secondaryDomainId": null,
+  "title": "Refus attendu",
+  "description": "",
+  "tier": "minor",
+  "achievedAt": null,
+  "currentValue": null,
+  "targetValue": null,
+  "unit": null,
+  "prerequisiteIds": []
+}
+
+### 1.3 Supprimer un centre sans jeton
+# Attendu : 401 (le jeton est vérifié avant de chercher le centre)
+DELETE {{api}}/hubs/00000000-0000-4000-8000-000000000000
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.4 En-tête Authorization qui n'est pas un jeton Bearer
+# Attendu : 401, detail « En-tête attendu : Authorization: Bearer <jeton>. »
+GET {{api}}/sky
+Authorization: Basic YWxpY2U6c2VjcmV0
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.5 Jeton qui n'est pas un JWT
+# Attendu : 401
+GET {{api}}/sky
+Authorization: Bearer pas-un-jeton
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.6 JWT non signé (alg: none) qui se dit « authenticated »
+# Attendu : 401 : seul l'algorithme ES256 de la clé du projet est accepté
+GET {{api}}/sky
+Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAiLCJyb2xlIjoiYXV0aGVudGljYXRlZCIsImF1ZCI6ImF1dGhlbnRpY2F0ZWQiLCJleHAiOjQxMDI0NDQ4MDAsInNlc3Npb25faWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.7 Alice se connecte (pour les deux requêtes suivantes)
+# @name alice
+# Attendu : 200, un access_token
+POST {{api}}/auth/token
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "grant_type": "password",
+  "username": "{{$dotenv ALICE_EMAIL}}",
+  "password": "{{$dotenv ALICE_PASSWORD}}"
+}
+
+### 1.8 Le jeton d'Alice, avec une signature modifiée
+# Attendu : 401 (signature invalide)
+GET {{api}}/sky
+Authorization: Bearer {{alice.response.body.$.access_token}}x
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.9 Témoin : le même jeton, intact
+# Attendu : 200, le ciel d'Alice. Les refus précédents viennent donc bien du jeton.
+GET {{api}}/sky
+Authorization: Bearer {{alice.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 1.10 Exception publique : le contrat de l'API
+# Attendu : 200 sans jeton (l'opération déclare security: [] dans le contrat)
+GET {{api}}/openapi.json
+x-vercel-protection-bypass: {{bypass}}

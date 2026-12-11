@@ -3,7 +3,7 @@
   "info": {
     "title": "Constellation API",
     "version": "1.0.0",
-    "description": "API REST de **Constellation**, un suivi de progression en forme de constellation :\ndes **centres**, des **domaines** autour d'eux et des **paliers** (étoiles) qui se débloquent\nquand leurs prérequis sont atteints.\n\nChaque utilisateur ne voit et ne modifie que son propre ciel (row level security de Supabase).\n\n## Authentification\n\n- **Jeton** (applis, scripts) : `POST /api/v1/auth/token` avec un email et un mot de passe,\n  puis `Authorization: Bearer <access_token>` sur chaque requête. Le bouton *Authorize*\n  de cette page le fait pour toi.\n- **Cookie du site** : connecté sur le site, la session est envoyée automatiquement ;\n  les écritures ne sont acceptées que depuis le site lui-même.\n\n## Erreurs\n\nToutes les erreurs suivent le format *problem details* (RFC 9457) : `status`, `detail`\n(message en français), `code` (stable, pour les programmes) et `errors` pour la validation.\nLa règle métier principale renvoie **409** : un palier ne peut pas être marqué atteint\n(`achievedAt`) tant que tous ses prérequis ne le sont pas."
+    "description": "API REST de **Constellation**, un suivi de progression en forme de constellation :\ndes **centres**, des **domaines** autour d'eux et des **paliers** (étoiles) qui se débloquent\nquand leurs prérequis sont atteints.\n\nChaque utilisateur ne voit et ne modifie que son propre ciel (row level security de Supabase).\n\n## Authentification\n\n- **Jeton** (applis, scripts) : `POST /api/v1/auth/token` avec un email et un mot de passe,\n  puis `Authorization: Bearer <access_token>` sur chaque requête. Le bouton *Authorize*\n  de cette page le fait pour toi.\n- **Cookie du site** : connecté sur le site, la session est envoyée automatiquement ;\n  les écritures ne sont acceptées que depuis le site lui-même.\n\n## Scopes\n\nLe paramètre `scope` de `POST /api/v1/auth/token` limite ce que le jeton peut faire :\n\n- `sky:read` : lire son ciel (toutes les opérations `GET`) ;\n- `sky:write` : créer, modifier et supprimer ; donne aussi `sky:read`.\n\nSans `scope`, le jeton reçoit les deux, comme la session du site. Une opération dont le jeton\nn'a pas le scope répond **403** `insufficient_scope`. La base de données vérifie le même scope :\nun jeton `sky:read` ne peut pas écrire, même en appelant Supabase directement.\n\n## Erreurs\n\nToutes les erreurs suivent le format *problem details* (RFC 9457) : `status`, `detail`\n(message en français), `code` (stable, pour les programmes) et `errors` pour la validation.\nLa règle métier principale renvoie **409** : un palier ne peut pas être marqué atteint\n(`achievedAt`) tant que tous ses prérequis ne le sont pas."
   },
   "servers": [
     {
@@ -39,13 +39,19 @@
   ],
   "security": [
     {
-      "bearerAuth": []
+      "bearerAuth": [
+        "sky:read"
+      ]
     },
     {
-      "password": []
+      "password": [
+        "sky:read"
+      ]
     },
     {
-      "cookieAuth": []
+      "cookieAuth": [
+        "sky:read"
+      ]
     }
   ],
   "paths": {
@@ -70,6 +76,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -103,6 +112,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -171,7 +183,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/hubs/{id}": {
@@ -202,6 +231,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -270,7 +302,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       },
       "delete": {
         "operationId": "deleteHub",
@@ -306,7 +355,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/hubs/placement": {
@@ -316,7 +382,7 @@
           "Centres"
         ],
         "summary": "Placer des centres à la main",
-        "description": "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel.",
+        "description": "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel. Un identifiant qui n'est pas un centre de l'utilisateur refuse toute la requête (**404**) : aucune position n'est enregistrée.",
         "requestBody": {
           "required": true,
           "content": {
@@ -340,6 +406,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -352,7 +421,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       },
       "delete": {
         "operationId": "resetHubPlacement",
@@ -376,7 +462,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/domains": {
@@ -402,6 +505,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -470,7 +576,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/domains/{id}": {
@@ -501,6 +624,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -569,7 +695,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       },
       "delete": {
         "operationId": "deleteDomain",
@@ -605,7 +748,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/domains/order": {
@@ -615,6 +775,7 @@
           "Domaines"
         ],
         "summary": "Réordonner les domaines",
+        "description": "Un identifiant qui n'est pas un domaine de l'utilisateur refuse toute la requête (**404**) : aucun domaine n'est déplacé.",
         "requestBody": {
           "required": true,
           "content": {
@@ -638,6 +799,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -650,7 +814,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/stars": {
@@ -703,6 +884,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -772,7 +956,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/stars/{id}": {
@@ -803,6 +1004,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -875,7 +1079,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       },
       "delete": {
         "operationId": "deleteStar",
@@ -910,7 +1131,24 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "sky:write"
+            ]
+          },
+          {
+            "password": [
+              "sky:write"
+            ]
+          },
+          {
+            "cookieAuth": [
+              "sky:write"
+            ]
+          }
+        ]
       }
     },
     "/auth/token": {
@@ -920,7 +1158,7 @@
           "Authentification"
         ],
         "summary": "Obtenir un jeton d'accès",
-        "description": "Flux OAuth 2.0 « password » et « refresh_token » (RFC 6749). Le jeton d'accès expire ; le jeton de rafraîchissement en donne un nouveau.",
+        "description": "Flux OAuth 2.0 « password » et « refresh_token » (RFC 6749). Le jeton d'accès expire ; le jeton de rafraîchissement en donne un nouveau, avec le même scope. La réponse donne toujours le scope accordé.",
         "requestBody": {
           "required": true,
           "content": {
@@ -948,7 +1186,7 @@
             }
           },
           "400": {
-            "description": "Identifiants refusés ou requête incomplète (RFC 6749 §5.2).",
+            "description": "Identifiants refusés, requête incomplète ou scope inconnu (`invalid_scope`), selon RFC 6749 §5.2.",
             "content": {
               "application/json": {
                 "schema": {
@@ -977,7 +1215,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "503": {
-            "description": "Supabase n'est pas configuré, ou le service de connexion ne répond pas.",
+            "description": "Supabase n'est pas configuré, le service de connexion ne répond pas, ou le scope demandé n'a pas pu être enregistré (migration 0004 non exécutée).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1462,7 +1700,13 @@
               "password": {
                 "type": "string",
                 "minLength": 8,
-                "maxLength": 72
+                "maxLength": 72,
+                "description": "8 caractères au moins, 72 octets au plus en UTF-8 (limite de bcrypt, avec lequel Supabase Auth hache les mots de passe)."
+              },
+              "scope": {
+                "description": "Scopes demandés, séparés par une espace : sky:read, sky:write (qui donne aussi sky:read). Tous si absent. Au renouvellement, le jeton garde le scope accordé à sa première émission.",
+                "type": "string",
+                "maxLength": 200
               }
             },
             "required": [
@@ -1482,6 +1726,11 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 4096
+              },
+              "scope": {
+                "description": "Scopes demandés, séparés par une espace : sky:read, sky:write (qui donne aussi sky:read). Tous si absent. Au renouvellement, le jeton garde le scope accordé à sa première émission.",
+                "type": "string",
+                "maxLength": 200
               }
             },
             "required": [
@@ -1809,6 +2058,10 @@
             "type": "string",
             "description": "Permet d'obtenir un nouveau jeton (grant_type=refresh_token)."
           },
+          "scope": {
+            "type": "string",
+            "description": "Scopes accordés, séparés par une espace (RFC 6749 §3.3)."
+          },
           "user": {
             "$ref": "#/components/schemas/User"
           }
@@ -1818,6 +2071,7 @@
           "token_type",
           "expires_in",
           "refresh_token",
+          "scope",
           "user"
         ],
         "additionalProperties": false
@@ -1831,6 +2085,7 @@
               "invalid_request",
               "invalid_grant",
               "unsupported_grant_type",
+              "invalid_scope",
               "temporarily_unavailable"
             ]
           },
@@ -1868,6 +2123,7 @@
               "invalid",
               "unauthenticated",
               "forbidden",
+              "insufficient_scope",
               "not_found",
               "conflict",
               "failed",
@@ -1942,7 +2198,7 @@
         }
       },
       "Forbidden": {
-        "description": "Écriture envoyée depuis un autre site avec le cookie de session.",
+        "description": "Le jeton n'a pas le scope exigé par l'opération (`insufficient_scope` ; l'en-tête WWW-Authenticate nomme ce scope), ou une écriture avec le cookie vient d'un autre site.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -2017,7 +2273,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Jeton obtenu avec POST /api/v1/auth/token."
+        "description": "Jeton obtenu avec POST /api/v1/auth/token, avec ses scopes."
       },
       "password": {
         "type": "oauth2",
@@ -2026,7 +2282,10 @@
           "password": {
             "tokenUrl": "/api/v1/auth/token",
             "refreshUrl": "/api/v1/auth/token",
-            "scopes": {}
+            "scopes": {
+              "sky:read": "Lire son ciel : centres, domaines et paliers.",
+              "sky:write": "Créer, modifier et supprimer dans son ciel (donne aussi sky:read)."
+            }
           }
         }
       },
@@ -2034,7 +2293,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "sb-<projet>-auth-token",
-        "description": "Cookie de session posé par le site à la connexion (Supabase)."
+        "description": "Cookie de session posé par le site à la connexion (Supabase) : il a tous les scopes."
       }
     }
   }

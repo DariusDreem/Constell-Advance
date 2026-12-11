@@ -1,0 +1,288 @@
+# Refus sur l'objet d'un autre utilisateur.
+#
+# Alice crée un centre, un domaine et un palier, et place son centre ; Bob vise
+# ensuite chacun d'eux, par chaque opération protégée de l'API. L'objet d'Alice
+# répond 404 à Bob, comme s'il n'existait pas, et reste intact. À la fin, Alice
+# supprime ce qu'elle a créé.
+#
+# Deux comptes de test, pas vos vrais comptes : le placement à la main d'un centre
+# fige la disposition du ciel d'Alice tant que le centre existe.
+#
+# Client : VS Code, extension REST Client. Variables : http/.env (voir README).
+# Lancer les requêtes dans l'ordre : les suivantes reprennent les identifiants créés.
+
+@api = {{$dotenv BASE_URL}}/api/v1
+@bypass = {{$dotenv VERCEL_BYPASS}}
+
+### 3.1 Alice se connecte
+# @name alice
+# Attendu : 200, un access_token
+POST {{api}}/auth/token
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "grant_type": "password",
+  "username": "{{$dotenv ALICE_EMAIL}}",
+  "password": "{{$dotenv ALICE_PASSWORD}}"
+}
+
+### 3.2 Bob se connecte
+# @name bob
+# Attendu : 200, un access_token
+POST {{api}}/auth/token
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "grant_type": "password",
+  "username": "{{$dotenv BOB_EMAIL}}",
+  "password": "{{$dotenv BOB_PASSWORD}}"
+}
+
+### 3.3 Alice crée un centre
+# @name centre
+# Attendu : 201, en-tête Location
+POST {{api}}/hubs
+Authorization: Bearer {{alice.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{ "name": "Test refus (Alice)", "position": 900 }
+
+### 3.4 Alice crée un domaine dans ce centre
+# @name domaine
+# Attendu : 201
+POST {{api}}/domains
+Authorization: Bearer {{alice.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "name": "Test refus (Alice)",
+  "color": "#7dd3fc",
+  "position": 900,
+  "hubId": "{{centre.response.body.$.id}}"
+}
+
+### 3.5 Alice crée un palier dans ce domaine
+# @name palier
+# Attendu : 201
+POST {{api}}/stars
+Authorization: Bearer {{alice.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "domainId": "{{domaine.response.body.$.id}}",
+  "secondaryDomainId": null,
+  "title": "Test refus (Alice)",
+  "description": "",
+  "tier": "minor",
+  "achievedAt": null,
+  "currentValue": null,
+  "targetValue": null,
+  "unit": null,
+  "prerequisiteIds": []
+}
+
+### 3.6 Alice place son centre à la main
+# Attendu : 204
+PUT {{api}}/hubs/placement
+Authorization: Bearer {{alice.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+[{ "hubId": "{{centre.response.body.$.id}}", "x": 123, "y": 45 }]
+
+### 3.7 Bob lit le palier d'Alice
+# Attendu : 404
+GET {{api}}/stars/{{palier.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.8 Bob modifie le palier d'Alice
+# Attendu : 404
+PUT {{api}}/stars/{{palier.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "domainId": "{{domaine.response.body.$.id}}",
+  "secondaryDomainId": null,
+  "title": "Modifié par Bob",
+  "description": "",
+  "tier": "minor",
+  "achievedAt": null,
+  "currentValue": null,
+  "targetValue": null,
+  "unit": null,
+  "prerequisiteIds": []
+}
+
+### 3.9 Bob supprime le palier d'Alice
+# Attendu : 404
+DELETE {{api}}/stars/{{palier.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.10 Bob lit le domaine d'Alice
+# Attendu : 404
+GET {{api}}/domains/{{domaine.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.11 Bob modifie le domaine d'Alice
+# Attendu : 404
+PUT {{api}}/domains/{{domaine.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{ "name": "Modifié par Bob", "color": "#7dd3fc", "position": 0, "hubId": null }
+
+### 3.12 Bob supprime le domaine d'Alice
+# Attendu : 404
+DELETE {{api}}/domains/{{domaine.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.13 Bob lit le centre d'Alice
+# Attendu : 404
+GET {{api}}/hubs/{{centre.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.14 Bob renomme le centre d'Alice
+# Attendu : 404
+PUT {{api}}/hubs/{{centre.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{ "name": "Modifié par Bob", "position": 0 }
+
+### 3.15 Bob supprime le centre d'Alice
+# Attendu : 404
+DELETE {{api}}/hubs/{{centre.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.16 Bob déplace le centre d'Alice
+# Attendu : 404, aucune position enregistrée (pas même celle du centre principal de Bob)
+PUT {{api}}/hubs/placement
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+[
+  { "hubId": "main", "x": 0, "y": 0 },
+  { "hubId": "{{centre.response.body.$.id}}", "x": 999, "y": 999 }
+]
+
+### 3.17 Bob efface les positions placées à la main
+# Attendu : 204 ; seules les positions de Bob sont effacées (voir 3.25)
+DELETE {{api}}/hubs/placement
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.18 Bob réordonne le domaine d'Alice
+# Attendu : 404, aucun domaine déplacé
+PUT {{api}}/domains/order
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+[{ "id": "{{domaine.response.body.$.id}}", "position": 0 }]
+
+### 3.19 Bob range un domaine dans le centre d'Alice
+# Attendu : 400 « Un centre ou un domaine cité n'existe pas. » (clé étrangère composite)
+POST {{api}}/domains
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "name": "Domaine de Bob",
+  "color": "#7dd3fc",
+  "position": 0,
+  "hubId": "{{centre.response.body.$.id}}"
+}
+
+### 3.20 Bob crée un palier dans le domaine d'Alice
+# Attendu : 400 « Un centre ou un domaine cité n'existe pas. »
+POST {{api}}/stars
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "domainId": "{{domaine.response.body.$.id}}",
+  "secondaryDomainId": null,
+  "title": "Palier de Bob",
+  "description": "",
+  "tier": "minor",
+  "achievedAt": null,
+  "currentValue": null,
+  "targetValue": null,
+  "unit": null,
+  "prerequisiteIds": []
+}
+
+### 3.21 Bob crée un centre avec l'identifiant de celui d'Alice
+# Attendu : 409 « Cet identifiant est déjà utilisé. » ; le centre d'Alice n'est pas remplacé
+POST {{api}}/hubs
+Authorization: Bearer {{bob.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{ "id": "{{centre.response.body.$.id}}", "name": "Modifié par Bob", "position": 0 }
+
+### 3.22 Bob lit son ciel
+# Attendu : 200 ; aucun des objets « Test refus (Alice) » dans la réponse
+GET {{api}}/sky
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.23 Bob liste ses centres, ses domaines, puis les paliers du domaine d'Alice
+# Attendu : 200 ; le centre d'Alice n'y est pas
+GET {{api}}/hubs
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+###
+# Attendu : 200 ; le domaine d'Alice n'y est pas
+GET {{api}}/domains
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+###
+# Attendu : 200, []
+GET {{api}}/stars?domainId={{domaine.response.body.$.id}}
+Authorization: Bearer {{bob.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.24 Alice relit son palier
+# Attendu : 200, "title": "Test refus (Alice)" : rien n'a changé
+GET {{api}}/stars/{{palier.response.body.$.id}}
+Authorization: Bearer {{alice.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.25 Alice relit son centre
+# Attendu : 200, "name": "Test refus (Alice)", "x": 123, "y": 45 : ni renommé, ni déplacé
+GET {{api}}/hubs/{{centre.response.body.$.id}}
+Authorization: Bearer {{alice.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.26 Nettoyage : Alice supprime son domaine (et son palier avec lui)
+# Attendu : 204
+DELETE {{api}}/domains/{{domaine.response.body.$.id}}
+Authorization: Bearer {{alice.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 3.27 Nettoyage : Alice supprime son centre
+# Attendu : 204
+DELETE {{api}}/hubs/{{centre.response.body.$.id}}
+Authorization: Bearer {{alice.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}

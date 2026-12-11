@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AccountUser } from "@/lib/constellation/types";
+import { SCOPES, type Scope } from "@/lib/security/scopes";
 import type { SignedIn } from "@/lib/services/session";
 
 /*
@@ -12,7 +13,13 @@ import type { SignedIn } from "@/lib/services/session";
  *   deletes that user's rows, and can only insert rows that carry its user_id;
  * - primary keys (error 23505 when an id is taken, whoever owns it);
  * - the composite foreign keys (id, user_id), which keep every reference
- *   inside one user's sky (error 23503).
+ *   inside one user's sky (error 23503);
+ * - the scopes of migration 0004: reading the sky needs sky:read, writing it
+ *   sky:write (an insert is refused, an update or a delete changes nothing),
+ *   and a session can only record the scopes of its own session_id.
+ * `as(user, { rowLevelSecurity: false })` turns the policies off for one
+ * client, as if they had been dropped by mistake: the services must then still
+ * touch only the user's rows, through their own `user_id` filters.
  * It does not run cascades or CHECK constraints: the services leave those to
  * the database, and these tests do not exercise them.
  *
@@ -20,7 +27,13 @@ import type { SignedIn } from "@/lib/services/session";
  * accept a call it does not understand.
  */
 
-export type TableName = "domains" | "hubs" | "stars" | "star_prerequisites" | "sky_settings";
+export type TableName =
+  | "domains"
+  | "hubs"
+  | "stars"
+  | "star_prerequisites"
+  | "sky_settings"
+  | "token_scopes";
 export type Operation = "select" | "insert" | "upsert" | "update" | "delete";
 export type Row = Record<string, unknown>;
 
@@ -58,12 +71,22 @@ interface Result {
   error: DbError | null;
 }
 
+/** Who sends a query: the user, the scopes and the Supabase session of its token. */
+interface Caller {
+  userId: string;
+  scopes: readonly Scope[];
+  sessionId: string | null;
+  /** false: the policies are off, every row is visible and writable. */
+  rowLevelSecurity: boolean;
+}
+
 const PRIMARY_KEYS: Record<TableName, string[]> = {
   domains: ["id"],
   hubs: ["id"],
   stars: ["id"],
   star_prerequisites: ["star_id", "prerequisite_id"],
   sky_settings: ["user_id"],
+  token_scopes: ["session_id"],
 };
 
 /** Composite foreign keys (column, user_id) → (id, user_id) of the migrations. */
@@ -99,6 +122,7 @@ export class FakeDatabase {
     stars: [],
     star_prerequisites: [],
     sky_settings: [],
+    token_scopes: [],
   };
   private readonly failures: { table: TableName; operation: Operation; error: DbError }[] = [];
   /** Every query received, in order. */
@@ -126,14 +150,25 @@ export class FakeDatabase {
     return this.log.filter((query) => query.operation !== "select");
   }
 
-  /** A session for `user`: a client that sees the database through row level security. */
-  as(user: AccountUser): SignedIn {
-    const client = { from: (table: TableName) => new FakeQuery(this, user.id, table) };
-    return { supabase: client as unknown as SupabaseClient, user };
+  /**
+   * A session for `user`: a client that sees the database through row level
+   * security. By default it has every scope, like a session of the site.
+   */
+  as(
+    user: AccountUser,
+    {
+      scopes = [...SCOPES],
+      sessionId = null,
+      rowLevelSecurity = true,
+    }: { scopes?: Scope[]; sessionId?: string | null; rowLevelSecurity?: boolean } = {},
+  ): SignedIn {
+    const caller: Caller = { userId: user.id, scopes, sessionId, rowLevelSecurity };
+    const client = { from: (table: TableName) => new FakeQuery(this, caller, table) };
+    return { supabase: client as unknown as SupabaseClient, user, scopes };
   }
 
   /** Runs one query. Called by FakeQuery when it is awaited. */
-  execute(query: LoggedQuery, returning: string[] | null): Result {
+  execute(query: LoggedQuery, returning: string[] | null, caller: Caller): Result {
     this.log.push(query);
     const index = this.failures.findIndex(
       (failure) => failure.table === query.table && failure.operation === query.operation,
@@ -142,42 +177,64 @@ export class FakeDatabase {
       const [failure] = this.failures.splice(index, 1);
       return { data: null, error: failure.error };
     }
+    // The policies of migration 0004: the scope of the session decides what it may touch.
+    const allowed =
+      !caller.rowLevelSecurity ||
+      query.table === "token_scopes" ||
+      caller.scopes.includes(query.operation === "select" ? "sky:read" : "sky:write");
     switch (query.operation) {
       case "select": {
-        const rows = project(sortRows(this.visible(query), query.order ?? []), returning);
+        const rows = allowed
+          ? project(sortRows(this.visible(query, caller), query.order ?? []), returning)
+          : [];
         if (!query.single) return { data: rows, error: null };
         return rows.length > 1 ? failure(MULTIPLE_ROWS) : { data: rows[0] ?? null, error: null };
       }
       case "insert":
-        return this.insert(query, false, returning);
       case "upsert":
-        return this.insert(query, true, returning);
+        if (!allowed) return failure(RLS_VIOLATION);
+        return this.insert(query, query.operation === "upsert", returning, caller);
       case "update":
-        return this.update(query, returning);
+        return allowed
+          ? this.update(query, returning, caller)
+          : { data: returning ? [] : null, error: null };
       case "delete":
-        return this.remove(query, returning);
+        return allowed
+          ? this.remove(query, returning, caller)
+          : { data: returning ? [] : null, error: null };
     }
   }
 
-  /** Rows of the user that match the filters: what row level security lets through. */
-  private visible({ table, userId, filters }: LoggedQuery): Row[] {
+  /**
+   * Rows that match the filters and that row level security lets through: the
+   * user's own, or every row when the policies are off.
+   */
+  private visible({ table, userId, filters }: LoggedQuery, caller: Caller): Row[] {
     return this.tables[table].filter(
-      (row) => row.user_id === userId && filters.every((filter) => matches(row, filter)),
+      (row) =>
+        (!caller.rowLevelSecurity || row.user_id === userId) &&
+        filters.every((filter) => matches(row, filter)),
     );
   }
 
-  private insert(query: LoggedQuery, upsert: boolean, returning: string[] | null): Result {
+  private insert(query: LoggedQuery, upsert: boolean, returning: string[] | null, caller: Caller): Result {
     const { table, userId } = query;
     const rows = toArray(query.payload);
     const key = PRIMARY_KEYS[table];
     const planned: { row: Row; replaces: Row | undefined }[] = [];
     // All rows are checked before any is written: a statement succeeds or fails as a whole.
     for (const row of rows) {
-      if (row.user_id !== userId) return failure(RLS_VIOLATION);
+      if (caller.rowLevelSecurity && row.user_id !== userId) return failure(RLS_VIOLATION);
+      // token_scopes: a session records its own scopes, and only once (no update policy).
+      if (table === "token_scopes" && (upsert || row.session_id !== caller.sessionId)) {
+        return failure(RLS_VIOLATION);
+      }
       const existing = this.tables[table].find((other) => key.every((k) => other[k] === row[k]));
       if (existing && !upsert) return failure(UNIQUE_VIOLATION);
       // ON CONFLICT DO UPDATE on another user's row is refused by the policy.
-      if (existing && existing.user_id !== userId) return failure(RLS_VIOLATION);
+      if (caller.rowLevelSecurity && existing && existing.user_id !== userId) {
+        return failure(RLS_VIOLATION);
+      }
       const next = existing ? { ...existing, ...row } : { ...row };
       if (!this.referencesExist(table, next)) return failure(FOREIGN_KEY_VIOLATION);
       planned.push({ row: next, replaces: existing });
@@ -189,9 +246,9 @@ export class FakeDatabase {
     return { data: returning ? project(planned.map((p) => p.row), returning) : null, error: null };
   }
 
-  private update(query: LoggedQuery, returning: string[] | null): Result {
+  private update(query: LoggedQuery, returning: string[] | null, caller: Caller): Result {
     const values = query.payload as Row;
-    const targets = this.visible(query);
+    const targets = this.visible(query, caller);
     for (const target of targets) {
       if (!this.referencesExist(query.table, { ...target, ...values })) {
         return failure(FOREIGN_KEY_VIOLATION);
@@ -201,8 +258,8 @@ export class FakeDatabase {
     return { data: returning ? project(targets, returning) : null, error: null };
   }
 
-  private remove(query: LoggedQuery, returning: string[] | null): Result {
-    const targets = new Set(this.visible(query));
+  private remove(query: LoggedQuery, returning: string[] | null, caller: Caller): Result {
+    const targets = new Set(this.visible(query, caller));
     this.tables[query.table] = this.tables[query.table].filter((row) => !targets.has(row));
     return { data: returning ? project([...targets], returning) : null, error: null };
   }
@@ -229,7 +286,7 @@ class FakeQuery implements PromiseLike<Result> {
 
   constructor(
     private readonly db: FakeDatabase,
-    private readonly userId: string,
+    private readonly caller: Caller,
     private readonly table: TableName,
   ) {}
 
@@ -292,7 +349,7 @@ class FakeQuery implements PromiseLike<Result> {
   ): PromiseLike<T1 | T2> {
     const returning = this.operation === "select" ? (this.columns ?? ["*"]) : this.columns;
     const query: LoggedQuery = {
-      userId: this.userId,
+      userId: this.caller.userId,
       table: this.table,
       operation: this.operation,
       filters: [...this.filters],
@@ -302,7 +359,7 @@ class FakeQuery implements PromiseLike<Result> {
       ...(this.single ? { single: true } : {}),
     };
     return Promise.resolve()
-      .then(() => this.db.execute(query, returning))
+      .then(() => this.db.execute(query, returning, this.caller))
       .then(onfulfilled, onrejected);
   }
 

@@ -22,8 +22,8 @@ export async function saveStar(
   const star = parsed.data;
 
   const [existing, links] = await Promise.all([
-    supabase.from("stars").select("id, achieved_at"),
-    supabase.from("star_prerequisites").select("star_id, prerequisite_id"),
+    supabase.from("stars").select("id, achieved_at").eq("user_id", user.id),
+    supabase.from("star_prerequisites").select("star_id, prerequisite_id").eq("user_id", user.id),
   ]);
   if (existing.error) return dbFailure(existing.error);
   if (links.error) return dbFailure(links.error);
@@ -94,7 +94,7 @@ export async function saveStar(
     ? await supabase
         .from("stars")
         .insert({ ...row, id: star.id, user_id: user.id, created_at: star.createdAt })
-    : await supabase.from("stars").update(row).eq("id", star.id);
+    : await supabase.from("stars").update(row).eq("id", star.id).eq("user_id", user.id);
   if (written.error) return dbFailure(written.error);
 
   // Only the links that actually change are touched: if one step fails, the
@@ -106,6 +106,7 @@ export async function saveStar(
       .from("star_prerequisites")
       .delete()
       .eq("star_id", star.id)
+      .eq("user_id", user.id)
       .in("prerequisite_id", removed);
     if (deleted.error) return dbFailure(deleted.error);
   }

@@ -1,0 +1,105 @@
+# Refus pour un rôle ou un scope insuffisant.
+#
+# Un jeton sky:read lit le ciel, mais chacune de ses écritures reçoit 403 avec
+# "code": "insufficient_scope" et l'en-tête
+# WWW-Authenticate: Bearer realm="constellation", error="insufficient_scope", scope="sky:write".
+# La clé publique de Supabase (rôle anon) n'est pas un utilisateur : 401.
+#
+# Client : VS Code, extension REST Client. Variables : http/.env (voir README).
+
+@api = {{$dotenv BASE_URL}}/api/v1
+@bypass = {{$dotenv VERCEL_BYPASS}}
+
+### 2.1 Alice demande un jeton en lecture seule
+# @name lecture
+# Attendu : 200, "scope": "sky:read"
+POST {{api}}/auth/token
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "grant_type": "password",
+  "username": "{{$dotenv ALICE_EMAIL}}",
+  "password": "{{$dotenv ALICE_PASSWORD}}",
+  "scope": "sky:read"
+}
+
+### 2.2 Lire le ciel avec ce jeton
+# Attendu : 200 (sky:read suffit pour lire)
+GET {{api}}/sky
+Authorization: Bearer {{lecture.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 2.3 Créer un centre avec ce jeton
+# Attendu : 403, "code": "insufficient_scope", WWW-Authenticate nomme scope="sky:write"
+POST {{api}}/hubs
+Authorization: Bearer {{lecture.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{ "name": "Refus attendu", "position": 900 }
+
+### 2.4 Supprimer un palier avec ce jeton
+# Attendu : 403 insufficient_scope (le scope est vérifié avant de chercher le palier)
+DELETE {{api}}/stars/00000000-0000-4000-8000-000000000000
+Authorization: Bearer {{lecture.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 2.5 Revenir au rangement automatique avec ce jeton
+# Attendu : 403 insufficient_scope
+DELETE {{api}}/hubs/placement
+Authorization: Bearer {{lecture.response.body.$.access_token}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 2.6 Renouveler ce jeton en demandant aussi l'écriture
+# @name renouvele
+# Attendu : 200, "scope": "sky:read" : un jeton ne peut pas élargir son scope
+POST {{api}}/auth/token
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "grant_type": "refresh_token",
+  "refresh_token": "{{lecture.response.body.$.refresh_token}}",
+  "scope": "sky:read sky:write"
+}
+
+### 2.7 Écrire avec le jeton renouvelé
+# Attendu : 403 insufficient_scope
+POST {{api}}/hubs
+Authorization: Bearer {{renouvele.response.body.$.access_token}}
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{ "name": "Refus attendu", "position": 900 }
+
+### 2.8 Demander un scope inconnu
+# Attendu : 400, "error": "invalid_scope" ; Supabase n'est pas appelé
+POST {{api}}/auth/token
+Content-Type: application/json
+x-vercel-protection-bypass: {{bypass}}
+
+{
+  "grant_type": "password",
+  "username": "{{$dotenv ALICE_EMAIL}}",
+  "password": "{{$dotenv ALICE_PASSWORD}}",
+  "scope": "admin"
+}
+
+### 2.9 Rôle anon : la clé publique de Supabase envoyée comme jeton
+# Attendu : 401 (ce n'est pas le jeton d'un utilisateur : rôle anon, ou pas un JWT ES256)
+GET {{api}}/sky
+Authorization: Bearer {{$dotenv SUPABASE_ANON_KEY}}
+x-vercel-protection-bypass: {{bypass}}
+
+### 2.10 Supabase appelé directement avec le jeton en lecture seule
+# Attendu : 403, "code": "42501" : la base refuse l'écriture (migration 0004).
+# Un 201 veut dire que la migration 0004 n'a pas été exécutée : supprimer alors ce
+# centre « Refus attendu (Supabase) » depuis le site.
+POST {{$dotenv SUPABASE_URL}}/rest/v1/hubs
+apikey: {{$dotenv SUPABASE_ANON_KEY}}
+Authorization: Bearer {{lecture.response.body.$.access_token}}
+Content-Type: application/json
+Prefer: return=minimal
+
+{ "name": "Refus attendu (Supabase)", "position": 901 }

@@ -49,9 +49,24 @@ export const starSchema = starFields
     path: ["prerequisiteIds"],
   });
 
+/**
+ * Supabase Auth hashes passwords with bcrypt, which only reads the first 72
+ * bytes: two passwords that differ after them would give the same hash. The
+ * limit is in UTF-8 bytes, so an accented letter counts for two.
+ */
+export const MAX_PASSWORD_BYTES = 72;
+
+export const passwordSchema = z
+  .string()
+  .min(8)
+  .max(MAX_PASSWORD_BYTES)
+  .refine((password) => new TextEncoder().encode(password).length <= MAX_PASSWORD_BYTES, {
+    message: `${MAX_PASSWORD_BYTES} octets au plus : une lettre accentuée en compte deux.`,
+  });
+
 export const credentialsSchema = z.object({
   email: z.email(),
-  password: z.string().min(8).max(72),
+  password: passwordSchema,
 });
 
 export const idSchema = id;

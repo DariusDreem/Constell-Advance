@@ -17,12 +17,21 @@ type CookieMethods = {
 
 const supabase = vi.hoisted(() => ({
   env: { url: "https://projet.supabase.co", key: "cle-publique" } as { url: string; key: string } | null,
-  claims: null as { sub: string } | null,
+  /** Access token of the cookie session, or null without a session. */
+  token: null as string | null,
   refreshed: [] as CookieList,
   createServerClient: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/env", () => ({ getSupabaseEnv: () => supabase.env }));
+// The token check itself is tested in tests/security/jwt.test.ts: here a token is valid or not.
+vi.mock("@/lib/supabase/jwt", () => ({
+  tokenIssuer: (url: string) => ({ issuer: `${url}/auth/v1` }),
+  verifyAccessToken: async (token: string) =>
+    token === "jeton-valide"
+      ? { ok: true, user: { id: "alice", email: "" }, sessionId: "session" }
+      : { ok: false, reason: "invalid", rule: "ERR_JWS_SIGNATURE_VERIFICATION_FAILED" },
+}));
 vi.mock("@supabase/ssr", () => ({ createServerClient: supabase.createServerClient }));
 
 const { proxy } = await import("../../proxy");
@@ -43,16 +52,16 @@ function nonceOf(policy: string | null): string | undefined {
 beforeEach(() => {
   vi.clearAllMocks();
   supabase.env = { url: "https://projet.supabase.co", key: "cle-publique" };
-  supabase.claims = null;
+  supabase.token = null;
   supabase.refreshed = [];
   supabase.createServerClient.mockImplementation(
     (_url: string, _key: string, { cookies }: { cookies: CookieMethods }) => ({
       auth: {
-        getClaims: async () => {
+        getSession: async () => {
           if (supabase.refreshed.length > 0) {
             cookies.setAll(supabase.refreshed, { "Cache-Control": "private, no-store" });
           }
-          return { data: supabase.claims ? { claims: supabase.claims } : null };
+          return { data: { session: supabase.token ? { access_token: supabase.token } : null } };
         },
       },
     }),
@@ -156,7 +165,7 @@ describe("session Supabase", () => {
 
   it.each(["/login", "/register"])("envoie un utilisateur connecté de %s vers son ciel", async (path) => {
     // Arrange
-    supabase.claims = { sub: "user-1" };
+    supabase.token = "jeton-valide";
     supabase.refreshed = [{ name: "sb-auth", value: "nouveau", options: {} }];
 
     // Act
@@ -166,6 +175,18 @@ describe("session Supabase", () => {
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("http://localhost/");
     expect(response.cookies.get("sb-auth")?.value).toBe("nouveau");
+  });
+
+  it("ne tient pas pour connecté un cookie dont le jeton est refusé par la vérification", async () => {
+    // Arrange
+    supabase.token = "jeton-forge";
+
+    // Act
+    const response = await visit("/login");
+
+    // Assert
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
   it("laisse un visiteur sur la page de connexion", async () => {

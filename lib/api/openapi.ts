@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SCOPE_DESCRIPTIONS, type Scope } from "@/lib/security/scopes";
 import { MAX_BODY_BYTES } from "./http";
 import { REQUEST_SCHEMAS, RESPONSE_SCHEMAS } from "./schemas";
 
@@ -57,7 +58,11 @@ function ok(description: string, schema?: JsonObject, headers?: JsonObject) {
 const ERROR_RESPONSES = {
   400: ["BadRequest", "Corps, paramètre ou filtre invalide ; `errors` liste les champs refusés."],
   401: ["Unauthorized", "Jeton absent, invalide ou expiré, ou session du site expirée."],
-  403: ["Forbidden", "Écriture envoyée depuis un autre site avec le cookie de session."],
+  403: [
+    "Forbidden",
+    "Le jeton n'a pas le scope exigé par l'opération (`insufficient_scope` ; l'en-tête " +
+      "WWW-Authenticate nomme ce scope), ou une écriture avec le cookie vient d'un autre site.",
+  ],
   404: ["NotFound", "Aucune ressource de l'utilisateur ne porte cet identifiant."],
   409: ["Conflict", "Règle métier refusée (palier verrouillé, boucle de prérequis, identifiant déjà pris…)."],
   413: ["PayloadTooLarge", `Corps de plus de ${MAX_BODY_BYTES / 1024} ko.`],
@@ -67,7 +72,7 @@ const ERROR_RESPONSES = {
 } as const;
 type ErrorStatus = keyof typeof ERROR_RESPONSES;
 
-const READ_ERRORS: ErrorStatus[] = [401, 500, 503];
+const READ_ERRORS: ErrorStatus[] = [401, 403, 500, 503];
 const WRITE_ERRORS: ErrorStatus[] = [400, 401, 403, 413, 415, 500, 503];
 
 function errors(statuses: ErrorStatus[]) {
@@ -77,6 +82,14 @@ function errors(statuses: ErrorStatus[]) {
       { $ref: `#/components/responses/${ERROR_RESPONSES[status][0]}` },
     ]),
   );
+}
+
+/**
+ * The three ways to send the token, each needing `scope`. Every protected
+ * operation inherits sky:read from the root of the document; writes ask for sky:write.
+ */
+function requirement(scope: Scope) {
+  return [{ bearerAuth: [scope] }, { password: [scope] }, { cookieAuth: [scope] }];
 }
 
 interface Operation {
@@ -89,6 +102,8 @@ interface Operation {
   responses: JsonObject;
   /** Public operation: no authentication. */
   public?: boolean;
+  /** A write: needs sky:write instead of the sky:read of the root. */
+  writes?: boolean;
 }
 
 function operation(op: Operation) {
@@ -101,6 +116,7 @@ function operation(op: Operation) {
     ...(op.requestBody ? { requestBody: op.requestBody } : {}),
     responses: op.responses,
     ...(op.public ? { security: [] } : {}),
+    ...(op.writes ? { security: requirement("sky:write") } : {}),
   };
 }
 
@@ -142,6 +158,7 @@ function collectionPaths(doc: CollectionDoc): Record<string, Partial<Record<Meth
       }),
       post: operation({
         operationId: `create${doc.noun}`,
+        writes: true,
         tag: doc.tag,
         summary: `Créer ${doc.one}`,
         description: doc.createDescription,
@@ -162,6 +179,7 @@ function collectionPaths(doc: CollectionDoc): Record<string, Partial<Record<Meth
       }),
       put: operation({
         operationId: `update${doc.noun}`,
+        writes: true,
         tag: doc.tag,
         summary: `Remplacer ${doc.one}`,
         description: doc.updateDescription,
@@ -174,6 +192,7 @@ function collectionPaths(doc: CollectionDoc): Record<string, Partial<Record<Meth
       }),
       delete: operation({
         operationId: `delete${doc.noun}`,
+        writes: true,
         tag: doc.tag,
         summary: `Supprimer ${doc.one}`,
         description: doc.deleteDescription,
@@ -197,6 +216,17 @@ Chaque utilisateur ne voit et ne modifie que son propre ciel (row level security
   de cette page le fait pour toi.
 - **Cookie du site** : connecté sur le site, la session est envoyée automatiquement ;
   les écritures ne sont acceptées que depuis le site lui-même.
+
+## Scopes
+
+Le paramètre \`scope\` de \`POST ${TOKEN_PATH}\` limite ce que le jeton peut faire :
+
+- \`sky:read\` : lire son ciel (toutes les opérations \`GET\`) ;
+- \`sky:write\` : créer, modifier et supprimer ; donne aussi \`sky:read\`.
+
+Sans \`scope\`, le jeton reçoit les deux, comme la session du site. Une opération dont le jeton
+n'a pas le scope répond **403** \`insufficient_scope\`. La base de données vérifie le même scope :
+un jeton \`sky:read\` ne peut pas écrire, même en appelant Supabase directement.
 
 ## Erreurs
 
@@ -224,7 +254,7 @@ export function buildOpenApiDocument() {
       { name: "Authentification", description: "Obtenir et renouveler un jeton d'accès." },
       { name: "Documentation", description: "Ce document." },
     ],
-    security: [{ bearerAuth: [] }, { password: [] }, { cookieAuth: [] }],
+    security: requirement("sky:read"),
     paths: {
       "/sky": {
         get: operation({
@@ -247,15 +277,19 @@ export function buildOpenApiDocument() {
       "/hubs/placement": {
         put: operation({
           operationId: "placeHubs",
+          writes: true,
           tag: "Centres",
           summary: "Placer des centres à la main",
           description:
-            "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel.",
+            "Dès qu'un centre est placé, toutes les constellations gardent leur place dans le ciel. " +
+            "Un identifiant qui n'est pas un centre de l'utilisateur refuse toute la requête " +
+            "(**404**) : aucune position n'est enregistrée.",
           requestBody: jsonBody("HubPlacement"),
-          responses: { 204: ok("Positions enregistrées."), ...errors(WRITE_ERRORS) },
+          responses: { 204: ok("Positions enregistrées."), ...errors([...WRITE_ERRORS, 404]) },
         }),
         delete: operation({
           operationId: "resetHubPlacement",
+          writes: true,
           tag: "Centres",
           summary: "Revenir au rangement automatique",
           responses: { 204: ok("Positions oubliées."), ...errors([401, 403, 500, 503]) },
@@ -273,10 +307,14 @@ export function buildOpenApiDocument() {
       "/domains/order": {
         put: operation({
           operationId: "arrangeDomains",
+          writes: true,
           tag: "Domaines",
           summary: "Réordonner les domaines",
+          description:
+            "Un identifiant qui n'est pas un domaine de l'utilisateur refuse toute la requête " +
+            "(**404**) : aucun domaine n'est déplacé.",
           requestBody: jsonBody("DomainOrder"),
-          responses: { 204: ok("Ordre enregistré."), ...errors(WRITE_ERRORS) },
+          responses: { 204: ok("Ordre enregistré."), ...errors([...WRITE_ERRORS, 404]) },
         }),
       },
       ...collectionPaths({
@@ -315,7 +353,8 @@ export function buildOpenApiDocument() {
           summary: "Obtenir un jeton d'accès",
           description:
             "Flux OAuth 2.0 « password » et « refresh_token » (RFC 6749). " +
-            "Le jeton d'accès expire ; le jeton de rafraîchissement en donne un nouveau.",
+            "Le jeton d'accès expire ; le jeton de rafraîchissement en donne un nouveau, " +
+            "avec le même scope. La réponse donne toujours le scope accordé.",
           public: true,
           requestBody: {
             required: true,
@@ -327,7 +366,9 @@ export function buildOpenApiDocument() {
           responses: {
             200: ok("Jetons émis.", ref("Token")),
             400: {
-              description: "Identifiants refusés ou requête incomplète (RFC 6749 §5.2).",
+              description:
+                "Identifiants refusés, requête incomplète ou scope inconnu (`invalid_scope`), " +
+                "selon RFC 6749 §5.2.",
               content: { "application/json": { schema: ref("TokenError") } },
             },
             429: {
@@ -335,7 +376,9 @@ export function buildOpenApiDocument() {
               content: { "application/json": { schema: ref("TokenError") } },
             },
             503: {
-              description: "Supabase n'est pas configuré, ou le service de connexion ne répond pas.",
+              description:
+                "Supabase n'est pas configuré, le service de connexion ne répond pas, ou le scope " +
+                "demandé n'a pas pu être enregistré (migration 0004 non exécutée).",
               content: { "application/json": { schema: ref("TokenError") } },
             },
             ...errors([413, 415, 500]),
@@ -377,20 +420,21 @@ export function buildOpenApiDocument() {
           type: "http",
           scheme: "bearer",
           bearerFormat: "JWT",
-          description: `Jeton obtenu avec POST ${TOKEN_PATH}.`,
+          description: `Jeton obtenu avec POST ${TOKEN_PATH}, avec ses scopes.`,
         },
         password: {
           type: "oauth2",
           description: "Connexion par email et mot de passe (l'email va dans « username »).",
           flows: {
-            password: { tokenUrl: TOKEN_PATH, refreshUrl: TOKEN_PATH, scopes: {} },
+            password: { tokenUrl: TOKEN_PATH, refreshUrl: TOKEN_PATH, scopes: SCOPE_DESCRIPTIONS },
           },
         },
         cookieAuth: {
           type: "apiKey",
           in: "cookie",
           name: "sb-<projet>-auth-token",
-          description: "Cookie de session posé par le site à la connexion (Supabase).",
+          description:
+            "Cookie de session posé par le site à la connexion (Supabase) : il a tous les scopes.",
         },
       },
     },

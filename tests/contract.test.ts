@@ -43,10 +43,16 @@ vi.mock("next/server", async (importOriginal) => ({
 const session = vi.hoisted(() => ({
   requireUser: vi.fn<() => Promise<Session>>(),
   userFromToken: vi.fn<(token: string) => Promise<Session>>(),
+  restrictToken: vi.fn(),
+  tokenScopes: vi.fn(),
 }));
 vi.mock("@/lib/services/session", () => session);
 
-const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn(), refreshSession: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  signInWithPassword: vi.fn(),
+  refreshSession: vi.fn(),
+  signOut: vi.fn(),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createTokenClient: () => ({ auth }) }));
 
 const skyRoute = await import("../app/api/v1/sky/route");
@@ -169,6 +175,7 @@ beforeEach(() => {
     ])
     .seed("star_prerequisites", [linkRow(STAR_10KM, STAR_5KM, ALICE)]);
   session.requireUser.mockImplementation(async () => ({ ok: true, ...db.as(ALICE) }));
+  session.restrictToken.mockResolvedValue({ ok: true });
 });
 
 // ── Tests ────────────────────────────────────────────────────────────────────
@@ -249,14 +256,15 @@ describe("Contrat : réponses de succès", () => {
     const response = await tokenRoute.POST(
       request("/api/v1/auth/token", {
         method: "POST",
-        form: `grant_type=password&username=${encodeURIComponent(ALICE.email)}&password=secret-123`,
+        form: `grant_type=password&username=${encodeURIComponent(ALICE.email)}&password=secret-123&scope=sky%3Aread`,
       }),
       noParams,
     );
 
     // Assert
     expect(response.status).toBe(200);
-    await expectContract(response, "POST", "/auth/token");
+    const body = await expectContract(response, "POST", "/auth/token");
+    expect(body).toMatchObject({ scope: "sky:read" });
   });
 });
 
@@ -325,6 +333,41 @@ describe("Contrat : réponses d'erreur", () => {
     // Assert
     expect(response.status).toBe(400);
     await expectContract(response, "GET", "/stars");
+  });
+
+  it("un jeton sky:read qui écrit reçoit un Problem 403 conforme", async () => {
+    // Arrange
+    session.requireUser.mockImplementation(async () => ({
+      ok: true,
+      ...db.as(ALICE, { scopes: ["sky:read"] }),
+    }));
+
+    // Act
+    const response = await starsRoute.POST(
+      request("/api/v1/stars", { method: "POST", body: starBody(STAR_5KM) }),
+      noParams,
+    );
+
+    // Assert
+    expect(response.status).toBe(403);
+    const body = await expectContract(response, "POST", "/stars");
+    expect(body).toMatchObject({ code: "insufficient_scope" });
+  });
+
+  it("un scope inconnu renvoie une TokenError 400 conforme", async () => {
+    // Act
+    const response = await tokenRoute.POST(
+      request("/api/v1/auth/token", {
+        method: "POST",
+        body: { grant_type: "password", username: ALICE.email, password: "secret-123", scope: "admin" },
+      }),
+      noParams,
+    );
+
+    // Assert
+    expect(response.status).toBe(400);
+    const body = await expectContract(response, "POST", "/auth/token");
+    expect(body).toMatchObject({ error: "invalid_scope" });
   });
 
   it("des identifiants refusés renvoient une TokenError 400 conforme", async () => {

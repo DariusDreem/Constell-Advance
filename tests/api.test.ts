@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Star } from "../lib/constellation/types";
 import type { ConstellationData } from "../lib/data";
+import { MIGRATION_MISSING } from "../lib/services/result";
 import type { Session } from "../lib/services/session";
 import { captureSecurityLog } from "./helpers/security-log";
 
@@ -20,6 +21,8 @@ vi.mock("next/server", async (importOriginal) => ({
 const session = vi.hoisted(() => ({
   requireUser: vi.fn<() => Promise<Session>>(),
   userFromToken: vi.fn<(token: string) => Promise<Session>>(),
+  restrictToken: vi.fn(),
+  tokenScopes: vi.fn(),
 }));
 vi.mock("@/lib/services/session", () => session);
 
@@ -41,7 +44,11 @@ vi.mock("@/lib/data", () => ({
 const stars = vi.hoisted(() => ({ saveStar: vi.fn(), deleteStar: vi.fn() }));
 vi.mock("@/lib/services/stars", () => stars);
 
-const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn(), refreshSession: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  signInWithPassword: vi.fn(),
+  refreshSession: vi.fn(),
+  signOut: vi.fn(),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createTokenClient: () => ({ auth }) }));
 
 const starsRoute = await import("../app/api/v1/stars/route");
@@ -56,6 +63,7 @@ const signedIn: Session = {
   ok: true,
   supabase: {} as never,
   user: { id: "user-1", email: "a@example.com" },
+  scopes: ["sky:read", "sky:write"],
 };
 
 function star(id: string, extra: Partial<Star> = {}): Star {
@@ -104,6 +112,9 @@ beforeEach(() => {
   sky.stars = [star(STAR, { achievedAt: "2026-02-01T00:00:00.000Z" }), star(OTHER, { prerequisiteIds: [STAR] })];
   session.requireUser.mockResolvedValue(signedIn);
   session.userFromToken.mockResolvedValue(signedIn);
+  session.restrictToken.mockResolvedValue({ ok: true });
+  session.tokenScopes.mockResolvedValue({ ok: true, scopes: ["sky:read", "sky:write"] });
+  auth.signOut.mockResolvedValue({ error: null });
   stars.saveStar.mockImplementation(async (_session, input: Star) => {
     sky.stars = [...sky.stars.filter((s) => s.id !== input.id), star(input.id, input)];
     return { ok: true };
@@ -363,6 +374,19 @@ describe("token endpoint", () => {
     expect(auth.refreshSession).toHaveBeenCalledWith({ refresh_token: "refresh" });
   });
 
+  it("refuses a password longer than the 72 bytes bcrypt reads, before asking Supabase", async () => {
+    const response = await tokenRoute.POST(
+      request("/api/v1/auth/token", {
+        method: "POST",
+        body: { grant_type: "password", username: "a@example.com", password: "é".repeat(37) },
+      }),
+      noParams,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_request" });
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
   it("answers with OAuth errors", async () => {
     auth.signInWithPassword.mockResolvedValue({
       data: { session: null },
@@ -383,6 +407,178 @@ describe("token endpoint", () => {
       noParams,
     );
     expect(await unknown.json()).toMatchObject({ error: "unsupported_grant_type" });
+  });
+});
+
+describe("scopes", () => {
+  const readOnly: Session = { ...signedIn, scopes: ["sky:read"] } as Session;
+  const bearer = { authorization: "Bearer read-only-token" };
+  const tokens = {
+    data: {
+      session: {
+        access_token: "access",
+        refresh_token: "refresh",
+        expires_in: 3600,
+        user: { id: "user-1", email: "a@example.com" },
+      },
+    },
+    error: null,
+  };
+
+  function tokenRequest(body: Record<string, string>) {
+    return tokenRoute.POST(request("/api/v1/auth/token", { method: "POST", body }), noParams);
+  }
+
+  it("lets a sky:read token read", async () => {
+    session.userFromToken.mockResolvedValue(readOnly);
+    const response = await starsRoute.GET(request("/api/v1/stars", { headers: bearer }), noParams);
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses every write of a sky:read token with 403 insufficient_scope", async () => {
+    session.userFromToken.mockResolvedValue(readOnly);
+    const created = await starsRoute.POST(
+      request("/api/v1/stars", { method: "POST", body: { title: "x" }, headers: bearer }),
+      noParams,
+    );
+    const updated = await starRoute.PUT(
+      request(`/api/v1/stars/${STAR}`, { method: "PUT", body: { title: "x" }, headers: bearer }),
+      withId(STAR),
+    );
+    const deleted = await starRoute.DELETE(
+      request(`/api/v1/stars/${STAR}`, { method: "DELETE", headers: bearer }),
+      withId(STAR),
+    );
+
+    for (const response of [created, updated, deleted]) {
+      expect(response.status).toBe(403);
+      expect(response.headers.get("content-type")).toBe("application/problem+json");
+      expect(response.headers.get("www-authenticate")).toBe(
+        'Bearer realm="constellation", error="insufficient_scope", scope="sky:write"',
+      );
+      expect(await response.json()).toMatchObject({ status: 403, code: "insufficient_scope" });
+    }
+    expect(stars.saveStar).not.toHaveBeenCalled();
+    expect(stars.deleteStar).not.toHaveBeenCalled();
+  });
+
+  it("checks the scope before reading the body", async () => {
+    session.userFromToken.mockResolvedValue(readOnly);
+    const response = await starsRoute.POST(
+      request("/api/v1/stars", { method: "POST", body: "{broken", headers: { ...bearer, "content-type": "application/json" } }),
+      noParams,
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("logs a refused scope with the user and the scopes, never the token", async () => {
+    session.userFromToken.mockResolvedValue(readOnly);
+    await starsRoute.POST(
+      request("/api/v1/stars", { method: "POST", body: { title: "x" }, headers: bearer }),
+      noParams,
+    );
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        event: "api.scope_refused",
+        method: "POST",
+        path: "/api/v1/stars",
+        userId: "user-1",
+        required: "sky:write",
+        granted: "sky:read",
+      }),
+    ]);
+    expect(securityLog.lines().join(" ")).not.toContain("read-only-token");
+  });
+
+  it("issues a read-only token when sky:read is asked, and records its scope", async () => {
+    auth.signInWithPassword.mockResolvedValue(tokens);
+    const response = await tokenRequest({
+      grant_type: "password",
+      username: "a@example.com",
+      password: "secret-123",
+      scope: "sky:read",
+    });
+    expect(response.status).toBe(200);
+    expect(session.restrictToken).toHaveBeenCalledWith("access", "user-1", ["sky:read"]);
+    expect(await response.json()).toMatchObject({ access_token: "access", scope: "sky:read" });
+  });
+
+  it("gives every scope without the parameter, or with sky:write, and records nothing", async () => {
+    auth.signInWithPassword.mockResolvedValue(tokens);
+    const credentials = { grant_type: "password", username: "a@example.com", password: "secret-123" };
+    const plain = await tokenRequest(credentials);
+    const write = await tokenRequest({ ...credentials, scope: "sky:write" });
+    expect(await plain.json()).toMatchObject({ scope: "sky:read sky:write" });
+    expect(await write.json()).toMatchObject({ scope: "sky:read sky:write" });
+    expect(session.restrictToken).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown scope before asking Supabase", async () => {
+    const response = await tokenRequest({
+      grant_type: "password",
+      username: "a@example.com",
+      password: "secret-123",
+      scope: "sky:read admin",
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_scope" });
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({ event: "auth.token.refused", grant: "password", reason: "invalid_scope" }),
+    ]);
+  });
+
+  it("never sends tokens whose scope could not be recorded, and closes their session", async () => {
+    auth.signInWithPassword.mockResolvedValue(tokens);
+    session.restrictToken.mockResolvedValue({ ok: false, kind: "unavailable", error: MIGRATION_MISSING });
+    const missing = await tokenRequest({
+      grant_type: "password",
+      username: "a@example.com",
+      password: "secret-123",
+      scope: "sky:read",
+    });
+    expect(missing.status).toBe(503);
+    expect(await missing.json()).toEqual({
+      error: "temporarily_unavailable",
+      error_description: MIGRATION_MISSING,
+    });
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+
+    session.restrictToken.mockResolvedValue({ ok: false, kind: "failed", error: "x" });
+    auth.signOut.mockRejectedValue(new Error("network down"));
+    const failed = await tokenRequest({
+      grant_type: "password",
+      username: "a@example.com",
+      password: "secret-123",
+      scope: "sky:read",
+    });
+    expect(failed.status).toBe(503);
+    const body = await failed.json();
+    expect(body.error_description).toContain("scope");
+    expect(body).not.toHaveProperty("access_token");
+  });
+
+  it("keeps the scope of the session on a refresh, whatever is asked", async () => {
+    auth.refreshSession.mockResolvedValue(tokens);
+    session.tokenScopes.mockResolvedValue({ ok: true, scopes: ["sky:read"] });
+    const response = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: "refresh",
+      scope: "sky:read sky:write",
+    });
+    expect(response.status).toBe(200);
+    expect(session.tokenScopes).toHaveBeenCalledWith("access");
+    expect(session.restrictToken).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ scope: "sky:read" });
+  });
+
+  it("answers 503 when the scope of a refreshed token cannot be read", async () => {
+    auth.refreshSession.mockResolvedValue(tokens);
+    session.tokenScopes.mockResolvedValue({ ok: false, kind: "unavailable", error: "Indisponible." });
+    const response = await tokenRequest({ grant_type: "refresh_token", refresh_token: "refresh" });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "temporarily_unavailable" });
   });
 });
 
@@ -482,6 +678,7 @@ describe("security log", () => {
         event: "auth.token.issued",
         grant: "password",
         userId: "user-1",
+        scope: "sky:read sky:write",
         ip: "198.51.100.4",
       }),
     ]);

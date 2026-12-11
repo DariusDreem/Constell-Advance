@@ -8,6 +8,7 @@ import {
   REPORTING_ENDPOINTS,
 } from "@/lib/security/csp";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { tokenIssuer, verifyAccessToken } from "@/lib/supabase/jwt";
 
 /** The Swagger UI page sends its own policy (app/api/docs/route.ts). */
 const DOCS_PATH = "/api/docs";
@@ -45,8 +46,10 @@ export async function proxy(request: NextRequest) {
         },
       },
     });
-    const { data } = await supabase.auth.getClaims();
-    signedIn = Boolean(data?.claims?.sub);
+    // getSession refreshes an expired session; its token is then verified like any other.
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    signedIn = token ? (await verifyAccessToken(token, tokenIssuer(env.url))).ok : false;
   }
 
   let response: NextResponse;

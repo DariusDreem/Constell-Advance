@@ -48,7 +48,9 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return fail("Entre un email valide et un mot de passe d'au moins 8 caractères.");
+    return fail(
+      "Entre un email valide et un mot de passe de 8 caractères au moins et 72 octets au plus (une lettre accentuée en compte deux).",
+    );
   }
 
   const supabase = await createClient();

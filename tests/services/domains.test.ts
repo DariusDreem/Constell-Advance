@@ -189,13 +189,43 @@ describe("arrangeDomains", () => {
     expect(write.payload).toEqual({ position: 3 });
   });
 
-  it("ne modifie pas les domaines d'un autre utilisateur", async () => {
+  it.each([
+    ["le domaine d'un autre utilisateur", DOMAIN_BOB],
+    ["un domaine inconnu", UNKNOWN_ID],
+  ])("refuse tout l'ordre s'il contient %s, sans rien déplacer", async (_label, foreignId) => {
     // Act
-    const result = await arrangeDomains(db.as(ALICE), [{ id: DOMAIN_BOB, position: 9 }]);
+    const result = await arrangeDomains(db.as(ALICE), [
+      { id: DOMAIN_SPORT, position: 7 },
+      { id: foreignId, position: 9 },
+    ]);
+
+    // Assert
+    expect(result).toEqual({ ok: false, kind: "not_found", error: "Un de ces domaines n'existe pas." });
+    expect(db.writes()).toEqual([]);
+    expect(db.rows("domains").find((row) => row.id === DOMAIN_BOB)).toMatchObject({ position: 0 });
+  });
+
+  it("accepte un domaine cité deux fois", async () => {
+    // Act
+    const result = await arrangeDomains(db.as(ALICE), [
+      { id: DOMAIN_SPORT, position: 1 },
+      { id: DOMAIN_SPORT, position: 2 },
+    ]);
 
     // Assert
     expect(result).toEqual({ ok: true });
-    expect(db.rows("domains").find((row) => row.id === DOMAIN_BOB)).toMatchObject({ position: 0 });
+  });
+
+  it("échoue si la vérification des domaines échoue", async () => {
+    // Arrange
+    db.failNext("domains", "select", { code: "08006", message: "connection failure" });
+
+    // Act
+    const result = await arrangeDomains(db.as(ALICE), [{ id: DOMAIN_SPORT, position: 1 }]);
+
+    // Assert
+    expect(result).toMatchObject({ ok: false });
+    expect(db.writes()).toEqual([]);
   });
 
   it("refuse un ordre invalide sans rien écrire", async () => {

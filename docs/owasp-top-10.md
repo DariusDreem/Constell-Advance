@@ -55,7 +55,7 @@ document s'y réfère au lieu de le répéter.
 | A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes **À exécuter** (E2E-C08) |
 | A02 Mauvaise configuration | Oui | Partiel | HSTS laissé à Vercel et réglages du projet Supabase : **À exécuter** |
 | A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ni de `npm audit` en CI |
-| A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; type de clé de signature des JWT **À exécuter** |
+| A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; jeton réel du projet à constater sur la preview **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
 | A07 Authentification | Oui | Partiel | Cookies de session lisibles en JavaScript ; pas de MFA ; politique de mot de passe Supabase **À exécuter** |
@@ -84,7 +84,9 @@ autre.
 | Clés étrangères composites `(id, user_id)` : un palier ne peut pas pointer vers le domaine ou le prérequis d'un autre compte | mêmes migrations |
 | Politiques réservées au rôle `authenticated` : sans session (rôle `anon`), aucune ligne n'est lisible ni modifiable, même si les privilèges par défaut de Supabase lui ouvrent les tables | mêmes migrations (`for all to authenticated`) |
 | L'objet d'un autre compte répond **404**, comme un objet inexistant : pas d'énumération | `lib/services/*`, matrice de [securite-api.md §6](securite-api.md#6-rôles-et-droits) |
+| Propriété vérifiée deux fois : chaque requête du serveur filtre sur `user_id`, en plus de la row level security ; une écriture groupée qui cite l'objet d'un autre est refusée en entier (404) | `lib/services/rows.ts`, `lib/data.ts` |
 | L'identifiant de l'URL fait foi, quel que soit le corps envoyé | `app/api/v1/stars/[id]/route.ts` |
+| Scopes `sky:read` et `sky:write` : un jeton limité à la lecture reçoit **403** `insufficient_scope` sur chaque écriture, et la base refuse aussi ses écritures quand Supabase est appelé directement ; le jeton ne peut pas élargir son scope | `lib/api/handler.ts`, `lib/actions/run.ts`, `supabase/migrations/0004_token_scopes.sql`, [securite-api.md §6](securite-api.md#scopes) |
 | Écritures par cookie venues d'un autre site refusées (contrôle de `Origin`) ; Server Actions protégées par Next.js ; cookies `SameSite=Lax` | `lib/api/handler.ts`, [securite-api.md §7](securite-api.md#7-requêtes-venues-dun-autre-site-csrf) |
 | Aucun en-tête CORS : un autre site ne peut pas lire les réponses de l'API depuis un navigateur | absence volontaire (vérifiée dans `next.config.ts`, `proxy.ts`, `app/api`) |
 | Pages de connexion et d'inscription inaccessibles une fois connecté | `proxy.ts` |
@@ -93,13 +95,16 @@ autre.
 **Tests** : `tests/api.test.ts` (« answers 401… », « refuses a write sent with the cookie from
 another site », « answers 404 for a star that does not exist », « updates the star named in the
 path, whatever the body says »), `tests/contract.test.ts`, `tests/services/*.test.ts` (règles de
-propriété dans les services), `tests/security/proxy.test.ts`.
+propriété dans les services), `tests/security/access.test.ts` (chaque opération protégée : sans
+jeton, avec un scope insuffisant, sur l'objet d'un autre), `tests/security/ownership.test.ts`
+(propriété tenue même sans row level security), `tests/security/proxy.test.ts`.
 
 **Ce qui reste**
 
 - **À exécuter** : isolement de deux vrais comptes sur la preview (cas E2E-C08 de
-  [tests-de-bout-en-bout.md](tests-de-bout-en-bout.md)) ; les tests simulent Supabase, ils ne
-  prouvent pas que les politiques SQL sont actives sur le projet réel.
+  [tests-de-bout-en-bout.md](tests-de-bout-en-bout.md), et requêtes enregistrées dans
+  [`http/3-objet-d-un-autre.http`](../http/3-objet-d-un-autre.http)) ; les tests simulent
+  Supabase, ils ne prouvent pas que les politiques SQL sont actives sur le projet réel.
 - **Recommandation** : l'OWASP conseille de limiter le débit des appels à l'API. Seuls les
   points d'authentification sont limités, par Supabase (l'événement `auth.token.rate_limited`
   est journalisé). Les routes `/api/v1/*` ne le sont pas (voir A06).
@@ -143,7 +148,7 @@ tierce bloqués).
 
 ## A03 : Défaillances de la chaîne d'approvisionnement logicielle (Software Supply Chain Failures)
 
-**S'applique : oui.** Le site dépend de 34 paquets directs (11 de production, 23 de
+**S'applique : oui.** Le site dépend de 35 paquets directs (12 de production, 23 de
 développement) et de leurs dépendances, de fichiers servis par un CDN pour Swagger, d'actions
 GitHub et du build Vercel.
 
@@ -190,14 +195,15 @@ contrôle est obligatoire pour fusionner dans `main` ;
 | Protection | Où |
 | ---------- | -- |
 | HTTPS de bout en bout (Vercel, Supabase) | hébergement |
-| Mots de passe jamais stockés ni journalisés par le site : Supabase Auth les hache | `lib/actions/auth.ts`, `lib/security/log.ts` |
-| JWT signés par Supabase et vérifiés à chaque requête par `getClaims()` | `lib/supabase/server.ts`, [securite-api.md §2](securite-api.md#2-jetons-et-jwt) |
+| Mots de passe jamais stockés ni journalisés par le site : Supabase Auth les hache avec bcrypt (coût 10, sel aléatoire) ; Argon2id écarté, car il demanderait la clé `service_role` dans le serveur | `lib/actions/auth.ts`, `lib/security/log.ts`, [securite-api.md §2](securite-api.md#mots-de-passe) |
+| JWT signés par Supabase avec une clé ECC P-256 et vérifiés à chaque requête : algorithme `ES256` imposé, signature (JWKS du projet), `iss`, `aud`, `exp` | `lib/supabase/jwt.ts`, [securite-api.md §2](securite-api.md#2-jetons-et-jwt) |
 | Nonce de 128 bits tiré par `crypto.getRandomValues`, nouveau à chaque requête | `lib/security/csp.ts` |
 | Journal sans mot de passe, jeton, email ni query string | `lib/security/log.ts` |
 
 **Tests** : `tests/security/csp.test.ts` (nonce de 16 octets, différent à chaque appel),
-`tests/security/log.test.ts`, `tests/api.test.ts` (« logs the tokens issued, with the user but
-without the secrets »).
+`tests/security/jwt.test.ts` (jetons signés avec un autre algorithme, une autre clé, un autre
+`iss` ou `aud`, expirés : tous refusés), `tests/security/log.test.ts`, `tests/api.test.ts`
+(« logs the tokens issued, with the user but without the secrets »).
 
 **Ce qui reste**
 
@@ -205,9 +211,10 @@ without the secrets »).
   `Secure` explicite (le paquet ne pose que `path`, `sameSite: lax`, `httpOnly: false` et
   `maxAge` de 400 jours). Les passer en `secure: true` en production via `cookieOptions` de
   `createServerClient` (voir aussi A07).
-- **À exécuter** : relever dans le tableau de bord Supabase si les JWT sont signés par une clé
-  asymétrique (vérification locale par `getClaims()`) ou par le secret partagé historique (aller
-  -retour au serveur Auth).
+- **Relevé le 2026-12-11** : le projet signe ses JWT avec une clé asymétrique ECC P-256 ; le
+  serveur n'accepte donc que `ES256` et vérifie localement avec la clé publique.
+- **À exécuter** : sur la preview, constater qu'un vrai jeton du projet est accepté (l'`iss` émis
+  par Supabase doit être l'URL configurée suivie de `/auth/v1`).
 
 ## A05 : Injection
 
@@ -268,7 +275,7 @@ refused business rule into a 409 »).
 | Protection | Où |
 | ---------- | -- |
 | Authentification déléguée à Supabase Auth (hachage, confirmation de l'email, flux PKCE au retour du lien) | `lib/actions/auth.ts`, `app/auth/callback/route.ts`, [securite-api.md §3](securite-api.md#3-oauth-20) |
-| Mot de passe de 8 à 72 caractères, vérifié côté serveur (72 = limite de bcrypt) | `lib/validation.ts` (`credentialsSchema`) |
+| Mot de passe de 8 caractères au moins et 72 octets au plus en UTF-8 (limite de bcrypt), vérifié côté serveur à l'inscription, à la connexion et sur `POST /auth/token` | `lib/validation.ts` (`passwordSchema`) |
 | Même message pour un email inconnu et un mauvais mot de passe : pas d'énumération des comptes | `lib/actions/auth.ts` |
 | Tentatives trop nombreuses limitées par Supabase et journalisées (`auth.token.rate_limited`) | `app/api/v1/auth/token/route.ts` |
 | Retour du lien de confirmation sans paramètre de redirection : pas de redirection ouverte | `app/auth/callback/route.ts` |

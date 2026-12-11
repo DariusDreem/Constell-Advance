@@ -106,13 +106,29 @@ describe("placeHubs", () => {
     expect(db.rows("sky_settings")).toEqual([{ user_id: ALICE.id, main_x: 7, main_y: 8 }]);
   });
 
-  it("ne déplace pas le centre d'un autre utilisateur", async () => {
+  it.each([
+    ["le centre d'un autre utilisateur", HUB_BOB],
+    ["un centre inconnu", UNKNOWN_ID],
+  ])("refuse toutes les positions si elles citent %s, sans rien enregistrer", async (_label, foreignId) => {
     // Act
-    const result = await placeHubs(db.as(ALICE), [{ hubId: HUB_BOB, x: 999, y: 999 }]);
+    const result = await placeHubs(db.as(ALICE), [
+      { hubId: HUB_ALICE, x: 1, y: 1 },
+      { hubId: "main", x: 2, y: 2 },
+      { hubId: foreignId, x: 999, y: 999 },
+    ]);
 
     // Assert
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: false, kind: "not_found", error: "Un de ces centres n'existe pas." });
+    expect(db.writes()).toEqual([]);
     expect(db.rows("hubs").find((row) => row.id === HUB_BOB)).toMatchObject({ x: 5, y: 5 });
+  });
+
+  it("ne lit aucun centre quand seul le centre principal est placé", async () => {
+    // Act
+    await placeHubs(db.as(ALICE), [{ hubId: "main", x: 2, y: 2 }]);
+
+    // Assert
+    expect(db.log.filter((query) => query.table === "hubs")).toEqual([]);
   });
 
   it.each([
