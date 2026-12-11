@@ -49,7 +49,7 @@ Ce job ne fait pas partie des vérifications obligatoires de la branche `main`. 
 
 ## Audit d'accessibilité automatique (axe-core)
 
-`e2e/accessibilite.spec.ts` audite six états du site avec `@axe-core/playwright`, sur les règles WCAG 2.0, 2.1 et 2.2 de niveaux A et AA, celles sur lesquelles repose le RGAA 4.1.2 :
+`e2e/accessibilite.spec.ts` audite sept états du site avec `@axe-core/playwright`, sur les règles WCAG 2.0, 2.1 et 2.2 de niveaux A et AA, celles sur lesquelles repose le RGAA 4.1.2 :
 
 | État audité | Comment il est atteint |
 | --- | --- |
@@ -59,6 +59,7 @@ Ce job ne fait pas partie des vérifications obligatoires de la branche `main`. 
 | Formulaire « Nouveau palier » | bouton « Nouveau palier » |
 | Page de connexion | `/login` |
 | Page d'inscription | `/register` |
+| Page 404 | `/page-inexistante` |
 
 Un test échoue sur toute violation d'impact « serious » ou « critical ». Les autres (« moderate », « minor ») et les vérifications qu'axe ne peut pas trancher seule (« incomplete », par exemple un contraste sur un fond en dégradé) sont jointes au rapport pour être revues à la main. Voir la fonction `audit` dans `e2e/helpers.ts` :
 
@@ -94,6 +95,8 @@ expect(blocking, "violations axe graves ou critiques").toEqual([]);
 | Vue retenue | La liste choisie se rouvre au rechargement |
 | Connexion sans comptes | Message « Supabase n'est pas encore configuré… », bouton « Connexion » désactivé |
 | Connexion → inscription | Le lien mène à `/register` ; le mot de passe a pour description « 8 caractères minimum. » |
+| Petit écran (320 × 640) | Panneau replié : rien ne dépasse à droite de `<main>` ; « Liste », la pause, « Nouveau palier » et la légende sont entièrement visibles ; dans la liste, le titre commence sous le bandeau et la barre d'outils |
+| Adresse inconnue | Réponse 404, titre « Page introuvable · Constellation », Tab puis Entrée placent le focus sur `<main>`, « Retour au ciel » ramène au ciel |
 
 **À savoir : Cache Components.** Le projet active `cacheComponents` (`next.config.ts`). Après une navigation côté client, la page précédente reste dans le document, cachée. Les tests cherchent donc les éléments par rôle (`getByRole`, qui ignore les éléments cachés) ou filtrent les éléments visibles :
 
@@ -101,7 +104,7 @@ expect(blocking, "violations axe graves ou critiques").toEqual([]);
 page.getByLabel("Mot de passe").filter({ visible: true })
 ```
 
-Stabilité : la suite complète (16 tests) a été lancée trois fois de suite en local (`--repeat-each=3`) : 48 exécutions réussies, aucune instable.
+Stabilité : la suite complète (16 tests) a été lancée trois fois de suite en local (`--repeat-each=3`) : 48 exécutions réussies, aucune instable. Les 5 tests ajoutés au lot 9 (petit écran, page 404) ont été lancés de même : 15 exécutions réussies, aucune instable. La suite compte aujourd'hui 26 tests.
 
 ## Content-Security-Policy dans le navigateur
 
@@ -112,6 +115,7 @@ Stabilité : la suite complète (16 tests) a été lancée trois fois de suite e
 | Ciel | `/` chargé, vue en liste, formulaire « Nouveau palier » : politique à nonce et `'strict-dynamic'`, aucune violation |
 | Connexion et inscription | `/login`, puis le lien vers `/register` (navigation côté client) : aucune violation |
 | Documentation Swagger | `/api/docs` s'affiche et s'ouvre (fichiers chargés depuis jsDelivr) sous sa politique par hash : aucune violation |
+| Page 404 | `/page-inexistante` répond 404 sous la politique à nonce, sans violation (la page 404 par défaut de Next.js en produisait une) |
 | Nonce | Deux chargements de `/login` donnent deux nonces différents |
 | Blocage | Un gestionnaire `onclick` injecté ne s'exécute pas et une image d'un autre site est refusée : deux violations signalées |
 
@@ -119,7 +123,7 @@ Le test Swagger dépend du CDN jsDelivr : hors ligne, il échoue sans que le sit
 
 ## Parcours qui demandent un compte (non automatisés)
 
-Ces parcours écrivent dans une base Supabase. Les automatiser demanderait un projet Supabase dédié aux tests, et ses clés en secret de la CI. Or les consignes du projet excluent de toucher aux secrets, aux réglages GitHub et à la base de production. Ils restent donc à exécuter à la main, sur la preview Vercel d'une pull request, avec un compte de test. Le cahier de recettes (lot 9) les reprendra.
+Ces parcours écrivent dans une base Supabase. Les automatiser demanderait un projet Supabase dédié aux tests, et ses clés en secret de la CI. Or les consignes du projet excluent de toucher aux secrets, aux réglages GitHub et à la base de production. Ils restent donc à exécuter à la main, sur la preview Vercel d'une pull request, avec un compte de test. Le [cahier de recettes](cahier-de-recettes.md#44-données-dun-compte) les reprend (REC-20 à REC-35).
 
 | N° | Parcours | Étapes | Résultat attendu | Résultat |
 | --- | --- | --- | --- | --- |

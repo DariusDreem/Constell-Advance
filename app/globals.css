@@ -116,6 +116,19 @@ select.field option {
   background: rgb(251 113 133 / 0.14);
 }
 
+/* ---- Links ---- */
+
+/* A link inside a sentence is always underlined: its colour alone sets it
+   apart from the text by less than 3:1 (RGAA 10.6, WCAG 1.4.1). */
+.link {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
 /* ---- Keyboard access ---- */
 
 /* Skip links: hidden above the page until they receive the focus (RGAA 12.7). */

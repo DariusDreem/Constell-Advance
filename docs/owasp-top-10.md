@@ -55,13 +55,13 @@ document s'y réfère au lieu de le répéter.
 | A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes **À exécuter** (E2E-C08) |
 | A02 Mauvaise configuration | Oui | Partiel | HSTS laissé à Vercel et réglages du projet Supabase : **À exécuter** |
 | A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ni de `npm audit` en CI |
-| A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; jeton réel du projet à constater sur la preview **À exécuter** |
+| A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; jeton réel du projet à constater en production **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
 | A07 Authentification | Oui | Partiel | Cookies de session lisibles en JavaScript ; pas de MFA ; politique de mot de passe Supabase **À exécuter** |
 | A08 Intégrité | Oui | Couvert | Épinglage des actions par SHA (voir A03) |
-| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions non journalisées |
-| A10 Conditions exceptionnelles | Oui | Partiel | Page 404 par défaut de Next.js, en anglais, bloquée en partie par la CSP |
+| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions du site non journalisées |
+| A10 Conditions exceptionnelles | Oui | Partiel | Erreurs 500 absentes du journal de sécurité ; la page 404 par défaut est remplacée (lot 9) |
 
 Aucun risque n'est sans objet : Constellation est une application multi-utilisateur exposée sur
 internet, avec une API, une base de données et une chaîne de build. Seule la partie SSRF de A01
@@ -110,8 +110,10 @@ jeton, avec un scope insuffisant, sur l'objet d'un autre), `tests/security/owner
   est journalisé). Les routes `/api/v1/*` ne le sont pas (voir A06).
 - **Limite connue** : à la déconnexion, `signOut()` révoque les jetons de rafraîchissement de
   toutes les sessions (portée `global` par défaut), mais un JWT d'accès déjà émis reste valable
-  jusqu'à son expiration. La durée de vie des JWT est un réglage du projet Supabase :
-  **À exécuter** (la relever dans le tableau de bord ; une heure par défaut).
+  jusqu'à son expiration. Le serveur refuse tout JWT émis pour plus d'une heure
+  (`lib/supabase/jwt.ts`), quel que soit le réglage du projet Supabase ; ce réglage reste
+  **À vérifier** (une heure par défaut, au-dessus tous les jetons seraient refusés). Un client
+  de l'API ferme sa session par `POST /api/v1/auth/logout` (portée `local`).
 
 ## A02 : Mauvaise configuration de sécurité (Security Misconfiguration)
 
@@ -213,7 +215,10 @@ contrôle est obligatoire pour fusionner dans `main` ;
   `createServerClient` (voir aussi A07).
 - **Relevé le 2026-12-11** : le projet signe ses JWT avec une clé asymétrique ECC P-256 ; le
   serveur n'accepte donc que `ES256` et vérifie localement avec la clé publique.
-- **À exécuter** : sur la preview, constater qu'un vrai jeton du projet est accepté (l'`iss` émis
+- **Constaté le 2026-12-11 en production** : un jeton `HS256` ou d'une clé inconnue est refusé
+  (401), et le serveur lit bien les clés publiques du projet depuis Vercel. Un JWT non signé est
+  refusé par Vercel avant l'API (403).
+- **À exécuter** : en production, constater qu'un vrai jeton du projet est accepté (l'`iss` émis
   par Supabase doit être l'URL configurée suivie de `/auth/v1`).
 
 ## A05 : Injection
@@ -288,7 +293,8 @@ attempts refused for being too many »), `tests/validation.test.ts`, `e2e/parcou
 
 **Ce qui reste**
 
-- **Recommandation (lot 9)** : les cookies de session sont lisibles par JavaScript
+- **Recommandation, planifiée** (P-01 du [plan de correction](plan-de-correction.md#4-corrections-planifiées)) :
+  les cookies de session sont lisibles par JavaScript
   (`httpOnly: false`, réglage par défaut de `@supabase/ssr`, prévu pour le client navigateur).
   Le site n'utilise jamais de client Supabase dans le navigateur : toutes les lectures passent
   par le serveur. Les cookies peuvent donc passer en `httpOnly: true` (et `secure: true`) ; un
@@ -345,8 +351,8 @@ reçues du client.
   *log drain* Vercel vers un outil d'alerte, ou une alerte Vercel sur le volume de `warn`.
 - **Recommandation** : fixer la durée de conservation (la CNIL recommande de six mois à un an
   pour des journaux de sécurité) et vérifier celle qu'offre le plan Vercel.
-- **Recommandation** : la déconnexion n'est pas journalisée ; ajouter un événement
-  `auth.logout` dans `signOut()`.
+- **Recommandation** : la fermeture de session par l'API (`POST /api/v1/auth/logout`) écrit
+  l'événement `auth.logout` ; la déconnexion du site (`signOut()`) ne l'écrit pas encore.
 - **À exécuter** : constater les événements `auth.*` et `csp.violation` dans les journaux de la
   preview avec un vrai compte (déjà listé dans [securite-api.md §10](securite-api.md#10-vérifications)).
 
@@ -372,12 +378,16 @@ cas E2E-C09 (perte de réseau, **À exécuter**).
 
 **Ce qui reste**
 
-- **Défaut constaté** : pas de `app/error.tsx` ni de `app/not-found.tsx`. Une adresse inconnue
+- **Défaut constaté, corrigé au lot 9** (anomalie A-15 du
+  [plan de correction](plan-de-correction.md#3-registre-des-anomalies)) : pas de `app/error.tsx`
+  ni de `app/not-found.tsx`. Une adresse inconnue
   affiche la page 404 par défaut de Next.js, en anglais, et la console y signale une violation de
   la CSP : un style inline de cette page, sans nonce, est bloqué. Chaque 404 risque donc de
   produire un faux rapport `csp.violation`, qui noie les vrais. La page ne divulgue rien, mais
   elle n'est pas accessible non plus (défaut D5 de [grille-rgaa.md](grille-rgaa.md#défauts-relevés)).
-  Correction : `app/not-found.tsx` et `app/error.tsx` propres au site, en français.
+  Correction : `app/not-found.tsx` et `app/error.tsx` propres au site, en français. La page
+  d'erreur montre la référence de l'erreur (`digest`), jamais son message. `e2e/securite.spec.ts`
+  vérifie que la page 404 s'affiche sans violation de la CSP.
 - **Recommandation** : les erreurs 500 ne sont écrites que par la sortie d'erreur par défaut ;
   les inclure dans le journal de sécurité (événement `api.error`, sans détail sensible)
   permettrait de les compter et d'alerter (A09).
@@ -386,15 +396,17 @@ cas E2E-C09 (perte de réseau, **À exécuter**).
 
 ## Corrections proposées pour le lot 9
 
-Aucun de ces points n'a été corrigé dans ce lot, qui ne fait que documenter.
+Ces points ont été relevés au lot 8, qui ne faisait que documenter. Leur suivi est dans le
+[plan de correction](plan-de-correction.md).
 
-| Priorité | Correction | Risque |
-| -------- | ---------- | ------ |
-| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 |
-| Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 |
-| Moyenne | Alerte sur les événements `warn` du journal (log drain ou alerte Vercel) ; événement `auth.logout` | A09 |
-| Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 |
-| Moyenne | `app/not-found.tsx` et `app/error.tsx` en français, sans violation de la CSP | A10, A02 |
+| Priorité | Correction | Risque | Suivi |
+| -------- | ---------- | ------ | ----- |
+| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 | Planifiée (P-01) |
+| Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 | Planifiée (P-02) |
+| Moyenne | Alerte sur les événements `warn` du journal (log drain ou alerte Vercel) ; événement `auth.logout` | A09 | Planifiée (P-03) |
+| Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Planifiée (P-04) |
+| Moyenne | `app/not-found.tsx` et `app/error.tsx` en français, sans violation de la CSP | A10, A02 | Faite au lot 9 (A-15) |
+| Basse | Erreurs 500 de l'API au journal de sécurité (événement `api.error`) | A09, A10 | Planifiée (P-05) |
 
 Les vérifications **À exécuter** (preview Vercel, tableau de bord Supabase, réglages GitHub)
 demandent un accès que ce lot n'utilise pas ; elles restent à faire par le propriétaire du projet.

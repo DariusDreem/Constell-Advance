@@ -130,6 +130,8 @@ describe("Workspace", () => {
       // Assert
       expect(screen.getByText("Ciel de démonstration")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Créer mon ciel" })).toHaveAttribute("href", "/register");
+      // Underlined at all times: its colour alone does not set it apart (RGAA 10.6).
+      expect(screen.getByRole("link", { name: "Créer mon ciel" })).toHaveClass("link");
     });
 
     it("n'enregistre rien en mode démonstration", async () => {

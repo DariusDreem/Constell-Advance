@@ -30,15 +30,19 @@ export function HubEditor({ initialName = "", onSave, onCancel, onDelete }: HubE
       }}
       className="flex flex-col gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] p-2.5"
     >
-      <input
-        autoFocus
-        className="field"
-        value={name}
-        maxLength={40}
-        placeholder="Nom du centre (ex. Vie pro)"
-        aria-label="Nom du centre"
-        onChange={(event) => setName(event.target.value)}
-      />
+      {/* A visible label, not only a placeholder that disappears once the
+          field is filled (RGAA 11.1). */}
+      <label className="flex flex-col gap-1">
+        <span className="text-[11px] text-white/60">Nom du centre</span>
+        <input
+          autoFocus
+          className="field"
+          value={name}
+          maxLength={40}
+          placeholder="ex. Vie pro"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
       <div className="flex items-center gap-1.5">
         <button type="submit" disabled={!name.trim()} className="btn btn-primary px-3 py-1 text-xs">
           OK

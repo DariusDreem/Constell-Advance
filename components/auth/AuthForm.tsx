@@ -95,7 +95,7 @@ export function AuthForm({ mode, configured }: { mode: "login" | "register"; con
 
         <p className="text-sm text-white/55">
           {copy.other}{" "}
-          <Link href={copy.otherHref} className="font-medium text-violet-200 underline-offset-4 hover:underline">
+          <Link href={copy.otherHref} className="link font-medium text-violet-200">
             {copy.otherLink}
           </Link>
         </p>

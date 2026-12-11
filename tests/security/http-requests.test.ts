@@ -247,8 +247,11 @@ describe("Requêtes enregistrées dans http/*.http", () => {
     for (const request of requests) {
       expect(request.expected, `${file} ${request.title}`).toMatch(/^\d{3}\b/);
     }
-    // No real token or password is written in the files.
-    expect(text).not.toMatch(/eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/);
+    // No real token or password is written in the files: a JWT written in
+    // them has no signature, or an obviously fake one made of "A".
+    for (const [jwt, signature] of text.matchAll(/eyJ[\w-]*\.eyJ[\w-]*\.([\w-]*)/g)) {
+      expect(signature, jwt).toMatch(/^A*$/);
+    }
     for (const match of text.matchAll(/"(password|username)": "([^"]*)"/g)) {
       expect(match[2]).toMatch(/^\{\{\$dotenv \w+\}\}$/);
     }
