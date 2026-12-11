@@ -76,6 +76,8 @@ le lit (et le renouvelle s'il a expiré), puis il passe la même vérification.
 | `iss`                       | Présent et égal à `<URL du projet>/auth/v1` : un jeton d'un autre projet Supabase est refusé |
 | `aud`                       | Présent et égal à `authenticated` : la clé publique `anon` n'est pas un utilisateur          |
 | `exp`                       | Présent et non dépassé                                                                      |
+| `iat`                       | Présent, et pas plus d'une minute dans le futur (écart d'horloge toléré avec Supabase)      |
+| Durée de vie                | `exp - iat` ne dépasse pas une heure : un jeton émis pour plus longtemps est refusé, même tout juste émis |
 | `sub`, `role`, `session_id` | Présents ; `role` vaut `authenticated` (ni `anon` ni `service_role`)                        |
 
 Un jeton qui échoue à l'un de ces contrôles donne **401** avec l'en-tête
@@ -89,13 +91,27 @@ envoyé dans le corps d'une requête.
 - **Révocation** : une clé révoquée dans Supabase peut encore être acceptée jusqu'à 20 minutes
   (10 minutes de cache chez Supabase, puis 10 minutes dans le serveur). Pour une révocation
   urgente, redéployer l'application vide le cache du serveur.
+- **Durée de vie courte, imposée par le serveur** : un JWT se vérifie par sa signature, sans
+  consulter la base ; une fois émis, il ne se retire pas. C'est sa courte durée de vie qui limite
+  l'usage d'un jeton volé. Supabase la fixe (réglage *Access token expiry* du projet, 3 600
+  secondes par défaut) ; le serveur refuse tout jeton émis pour plus d'une heure
+  (`MAX_TOKEN_LIFETIME`), si bien qu'un réglage relevé par erreur ne rallonge pas la vie des
+  jetons : ils seraient tous refusés, ce qui se voit tout de suite. Le réglage peut être abaissé
+  (15 minutes, par exemple) sans rien changer au code.
+- **Fermer une session** : `POST /api/v1/auth/logout` ferme la session Supabase du jeton (ou du
+  cookie) : son jeton de rafraîchissement ne donne plus de nouveau jeton, et la session s'arrête
+  au plus tard à l'expiration du jeton d'accès, une heure au plus. Seule cette session est
+  fermée : les autres appareils de l'utilisateur restent connectés. Le jeton d'accès déjà émis,
+  lui, reste accepté jusqu'à son `exp` : le refuser tout de suite demanderait de vérifier à chaque
+  requête que sa session existe encore dans `auth.sessions`, donc une fonction SQL de plus
+  (migration non écrite à ce jour).
 - **Pourquoi pas `getClaims()`** : la fonction de Supabase vérifie la signature et l'expiration,
   mais ni `iss` ni `aud`, et elle suit l'algorithme annoncé par le jeton (pour `HS256`, elle
   interroge le serveur Auth). La vérification est donc faite ici, avec des règles écrites.
 
 `tests/security/jwt.test.ts` signe de vrais jetons avec de vraies clés P-256 et vérifie chaque
 règle : chaque refus est attribué au contrôle attendu (algorithme, signature, `iss`, `aud`,
-`exp`…).
+`exp`, `iat`, durée de vie…).
 
 **Deuxième vérification, dans la base.** Le même jeton est transmis à PostgREST : PostgreSQL relit
 `auth.uid()` (le `sub`) dans le JWT et applique la row level security. Même si le code de l'API
@@ -504,6 +520,7 @@ conserve et permet de filtrer (onglet *Logs*, rechercher `"type":"security"`). E
 | `auth.token.issued`       | info   | Jeton émis par `POST /auth/token`                                        | `grant`, `userId`, `scope`     |
 | `auth.token.refused`      | warn   | Identifiants faux, jeton de rafraîchissement invalide, requête mal formée | `grant`, `reason`              |
 | `auth.token.rate_limited` | warn   | Trop de tentatives (429 de Supabase Auth)                                | `grant`                        |
+| `auth.logout`             | info   | Session fermée par `POST /auth/logout`                                   | `userId`, `via` : `token` ou `cookie` |
 | `api.unauthenticated`     | warn   | Requête sans jeton ni session valides (401)                              | `reason` : `no_session`, `invalid_token`, `malformed_authorization` |
 | `api.cross_site_refused`  | warn   | Écriture par cookie venue d'un autre site (403)                          | `origin`                       |
 | `api.scope_refused`       | warn   | Jeton ou session sans le scope de l'opération (403)                      | `userId`, `required`, `granted` |
@@ -538,9 +555,12 @@ adresse) mais ne la bloque pas.
 | Proxy : nonce par requête, politique par type de réponse, session    | `tests/security/proxy.test.ts`       | Automatique         |
 | Matrice : chaque route, page et Server Action a sa ligne, avec les trois rôles ; accès et scope identiques au contrat | `tests/security/matrice.test.ts` | Automatique |
 | Contrat : scope de chaque opération, 401 et 403 décrits sur chaque opération protégée | `tests/openapi.test.ts` | Automatique |
-| Jeton : algorithme `ES256` imposé, signature, `iss`, `aud`, `exp`, `sub`, `role`, `session_id` ; clés indisponibles → 503 ; cookie vérifié comme le jeton Bearer | `tests/security/jwt.test.ts`, `tests/services/session.test.ts`, `tests/security/proxy.test.ts` | Automatique |
+| Jeton : algorithme `ES256` imposé, signature, `iss`, `aud`, `exp`, `iat`, durée de vie d'une heure au plus, `sub`, `role`, `session_id` ; clés indisponibles → 503 ; cookie vérifié comme le jeton Bearer | `tests/security/jwt.test.ts`, `tests/services/session.test.ts`, `tests/security/proxy.test.ts` | Automatique |
 | Mot de passe : 8 caractères au moins, 72 octets au plus (accents et émojis comptés en octets), refusé avant d'appeler Supabase | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Automatique |
 | Réglages de mot de passe du projet Supabase (mots de passe fuités, longueur, caractères) | Tableau de bord Supabase | **À vérifier** |
+| *Access token expiry* du projet Supabase : 3 600 secondes au plus, sinon tous les jetons sont refusés | Tableau de bord Supabase, *Authentication* | **À vérifier** |
+| Fermeture de session : 204, jeton de rafraîchissement refusé ensuite, session d'un autre impossible à viser, Supabase injoignable → 503 | `tests/security/logout.test.ts`, `tests/security/access.test.ts`, `tests/security/http-requests.test.ts` | Automatique |
+| Après `POST /auth/logout` sur la preview, le jeton de rafraîchissement est refusé (`invalid_grant`) | [`http/3-objet-d-un-autre.http`](../http/3-objet-d-un-autre.http) (3.28 à 3.30) | **À exécuter** |
 | Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée, la JWKS est joignable depuis Vercel | Preview Vercel avec Supabase : se connecter sur le site, puis appeler `GET /api/v1/sky` avec un jeton | **À exécuter** |
 | Chaque opération protégée du contrat : 401 sans jeton, 403 en écriture avec `sky:read`, objet d'un autre refusé et intact | `tests/security/access.test.ts` | Automatique |
 | Propriété vérifiée par le serveur même sans row level security ; chaque requête filtre sur `user_id` | `tests/security/ownership.test.ts` | Automatique |

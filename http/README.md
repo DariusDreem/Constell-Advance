@@ -87,3 +87,4 @@ réel.
 | `3-objet-d-un-autre.http` | 3.7 à 3.16, 3.18 | 404                                                       | **À exécuter** |
 | `3-objet-d-un-autre.http` | 3.19 à 3.21 | 400, 400, 409                                                  | **À exécuter** |
 | `3-objet-d-un-autre.http` | 3.22 à 3.25 | 200, sans les objets d'Alice pour Bob ; objets d'Alice intacts | **À exécuter** |
+| `3-objet-d-un-autre.http` | 3.28 à 3.30 | 204 ; puis 400 `invalid_grant` au renouvellement ; puis 200 tant que le jeton d'accès n'a pas expiré | **À exécuter** |
