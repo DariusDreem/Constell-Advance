@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { NOT_CONFIGURED } from "@/lib/actions/types";
 import type { AccountUser } from "@/lib/constellation/types";
 import { isScope, SCOPES, type Scope } from "@/lib/security/scopes";
-import { createClient, createTokenClient, verifySession, type VerifiedSession } from "@/lib/supabase/server";
+import { createClient, createTokenClient, verifySession, type SessionCheck } from "@/lib/supabase/server";
 import { dbFailure, fail, SESSION_EXPIRED, type Done, type Failure } from "./result";
 
 /** A Supabase client acting as one signed-in user: row level security does the rest. */
@@ -18,6 +18,7 @@ export type Session = ({ ok: true } & SignedIn) | Failure;
 export type Scopes = { ok: true; scopes: Scope[] } | Failure;
 
 export const SCOPES_UNKNOWN = "Les droits de cette session n'ont pas pu être vérifiés. Réessaie dans un instant.";
+export const AUTH_UNAVAILABLE = "Le service de connexion ne répond pas. Réessaie dans un instant.";
 
 /** Errors of a table that does not exist yet: migration 0004 was not run. */
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
@@ -42,7 +43,14 @@ export async function sessionScopes(supabase: SupabaseClient, sessionId: string 
   return { ok: true, scopes: data ? data.scopes.filter(isScope) : [...SCOPES] };
 }
 
-async function signedIn(supabase: SupabaseClient, verified: VerifiedSession): Promise<Session> {
+/**
+ * The signed-in session, once its token is verified. A refused token is a 401;
+ * keys that cannot be fetched from Supabase are a 503, not the client's fault.
+ */
+async function signedIn(supabase: SupabaseClient, verified: SessionCheck, refused: string): Promise<Session> {
+  if (!verified.ok) {
+    return verified.reason === "unavailable" ? fail("unavailable", AUTH_UNAVAILABLE) : fail("unauthenticated", refused);
+  }
   const scopes = await sessionScopes(supabase, verified.sessionId);
   if (!scopes.ok) return scopes;
   return { ok: true, supabase, user: verified.user, scopes: scopes.scopes };
@@ -52,18 +60,14 @@ async function signedIn(supabase: SupabaseClient, verified: VerifiedSession): Pr
 export async function requireUser(): Promise<Session> {
   const supabase = await createClient();
   if (!supabase) return fail("unavailable", NOT_CONFIGURED);
-  const verified = await verifySession(supabase);
-  if (!verified) return fail("unauthenticated", SESSION_EXPIRED);
-  return signedIn(supabase, verified);
+  return signedIn(supabase, await verifySession(supabase), SESSION_EXPIRED);
 }
 
-/** The user an API access token belongs to, once its signature and expiry are checked. */
+/** The user an API access token belongs to, once its algorithm, signature and claims are checked. */
 export async function userFromToken(accessToken: string): Promise<Session> {
   const supabase = createTokenClient(accessToken);
   if (!supabase) return fail("unavailable", NOT_CONFIGURED);
-  const verified = await verifySession(supabase, accessToken);
-  if (!verified) return fail("unauthenticated", "Ce jeton est invalide ou expiré.");
-  return signedIn(supabase, verified);
+  return signedIn(supabase, await verifySession(supabase, accessToken), "Ce jeton est invalide ou expiré.");
 }
 
 /**

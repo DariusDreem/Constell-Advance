@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOT_CONFIGURED } from "../../lib/actions/types";
 import { MIGRATION_MISSING } from "../../lib/services/result";
 import {
+  AUTH_UNAVAILABLE,
   issuedSessionId,
   requireUser,
   restrictToken,
@@ -11,7 +12,7 @@ import {
   tokenScopes,
   userFromToken,
 } from "../../lib/services/session";
-import type { VerifiedSession } from "../../lib/supabase/server";
+import type { SessionCheck } from "../../lib/supabase/server";
 import { FakeDatabase, RLS_VIOLATION } from "../helpers/fake-supabase";
 import { ALICE, BOB } from "../helpers/sky-fixtures";
 
@@ -28,7 +29,7 @@ vi.mock("server-only", () => ({}));
 const supabaseServer = vi.hoisted(() => ({
   createClient: vi.fn<() => Promise<SupabaseClient | null>>(),
   createTokenClient: vi.fn<(token?: string) => SupabaseClient | null>(),
-  verifySession: vi.fn<(client: SupabaseClient, token?: string) => Promise<VerifiedSession | null>>(),
+  verifySession: vi.fn<(client: SupabaseClient, token?: string) => Promise<SessionCheck>>(),
 }));
 vi.mock("@/lib/supabase/server", () => supabaseServer);
 
@@ -55,7 +56,7 @@ describe("requireUser : utilisateur connecté sur le site (cookie)", () => {
   it("donne le client, l'utilisateur et tous les scopes d'une session du site", async () => {
     // Arrange
     supabaseServer.createClient.mockResolvedValue(client);
-    supabaseServer.verifySession.mockResolvedValue({ user: ALICE, sessionId: SESSION });
+    supabaseServer.verifySession.mockResolvedValue({ ok: true, user: ALICE, sessionId: SESSION });
 
     // Act
     const session = await requireUser();
@@ -80,7 +81,7 @@ describe("requireUser : utilisateur connecté sur le site (cookie)", () => {
   it("répond « non authentifié » quand la session a expiré", async () => {
     // Arrange
     supabaseServer.createClient.mockResolvedValue(client);
-    supabaseServer.verifySession.mockResolvedValue(null);
+    supabaseServer.verifySession.mockResolvedValue({ ok: false, reason: "missing" });
 
     // Act
     const session = await requireUser();
@@ -99,7 +100,7 @@ describe("userFromToken : utilisateur de l'API (jeton Bearer)", () => {
     // Arrange
     db.seed("token_scopes", [{ session_id: SESSION, user_id: ALICE.id, scopes: ["sky:read"] }]);
     supabaseServer.createTokenClient.mockReturnValue(client);
-    supabaseServer.verifySession.mockResolvedValue({ user: ALICE, sessionId: SESSION });
+    supabaseServer.verifySession.mockResolvedValue({ ok: true, user: ALICE, sessionId: SESSION });
 
     // Act
     const session = await userFromToken("jeton-valide");
@@ -124,7 +125,7 @@ describe("userFromToken : utilisateur de l'API (jeton Bearer)", () => {
   it("répond « non authentifié » pour un jeton invalide ou expiré", async () => {
     // Arrange
     supabaseServer.createTokenClient.mockReturnValue(client);
-    supabaseServer.verifySession.mockResolvedValue(null);
+    supabaseServer.verifySession.mockResolvedValue({ ok: false, reason: "invalid", rule: "claim:exp" });
 
     // Act
     const session = await userFromToken("jeton-expiré");
@@ -137,11 +138,24 @@ describe("userFromToken : utilisateur de l'API (jeton Bearer)", () => {
     });
   });
 
+  it("répond « indisponible », pas « non authentifié », quand les clés de Supabase ne peuvent pas être lues", async () => {
+    // Arrange
+    supabaseServer.createTokenClient.mockReturnValue(client);
+    supabaseServer.verifySession.mockResolvedValue({ ok: false, reason: "unavailable" });
+
+    // Act
+    const session = await userFromToken("jeton-valide");
+
+    // Assert
+    expect(session).toEqual({ ok: false, kind: "unavailable", error: AUTH_UNAVAILABLE });
+    expect(db.log).toEqual([]);
+  });
+
   it("refuse le jeton quand ses scopes ne peuvent pas être lus", async () => {
     // Arrange
     db.failNext("token_scopes", "select", { code: "08006", message: "connection failure" });
     supabaseServer.createTokenClient.mockReturnValue(client);
-    supabaseServer.verifySession.mockResolvedValue({ user: ALICE, sessionId: SESSION });
+    supabaseServer.verifySession.mockResolvedValue({ ok: true, user: ALICE, sessionId: SESSION });
 
     // Act
     const session = await userFromToken("jeton-valide");
