@@ -241,14 +241,14 @@ Accès : **Public** (sans authentification), **Connecté** (jeton ou cookie du s
 | 7 | GET | `/api/v1/hubs/{id}` | Lire un centre | Connecté, `sky:read` | `id` (chemin, UUID) | Aucun | 200, `Hub` | 400, 401, 403, 404, 500, 503 |
 | 8 | PUT | `/api/v1/hubs/{id}` | Remplacer un centre (nom, ordre) | Connecté, même site, `sky:write` | `id` (chemin, UUID) | `HubUpdate` : `name`, `position` | 200, `Hub` | 400, 401, 403, 404, 413, 415, 500, 503 |
 | 9 | DELETE | `/api/v1/hubs/{id}` | Supprimer un centre ; ses domaines reviennent au centre principal | Connecté, même site, `sky:write` | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
-| 10 | PUT | `/api/v1/hubs/placement` | Placer des centres à la main | Connecté, même site, `sky:write` | Aucun | `HubPlacement` : liste de `{ hubId, x, y }` | 204, sans corps | 400, 401, 403, 413, 415, 500, 503 |
+| 10 | PUT | `/api/v1/hubs/placement` | Placer des centres à la main | Connecté, même site, `sky:write` | Aucun | `HubPlacement` : liste de `{ hubId, x, y }` | 204, sans corps | 400, 401, 403, 404, 413, 415, 500, 503 |
 | 11 | DELETE | `/api/v1/hubs/placement` | Oublier les positions : retour au rangement automatique | Connecté, même site, `sky:write` | Aucun | Aucun | 204, sans corps | 401, 403, 500, 503 |
 | 12 | GET | `/api/v1/domains` | Lister les domaines | Connecté, `sky:read` | Aucun | Aucun | 200, `Domain[]` | 401, 403, 500, 503 |
 | 13 | POST | `/api/v1/domains` | Créer un domaine | Connecté, même site, `sky:write` | Aucun | `DomainCreate` : `name`, `color`, `position`, `hubId` et `id` facultatifs | 201, `Domain` et en-tête `Location` | 400 (dont centre inconnu), 401, 403, 409 (id déjà pris), 413, 415, 500, 503 |
 | 14 | GET | `/api/v1/domains/{id}` | Lire un domaine | Connecté, `sky:read` | `id` (chemin, UUID) | Aucun | 200, `Domain` | 400, 401, 403, 404, 500, 503 |
 | 15 | PUT | `/api/v1/domains/{id}` | Remplacer un domaine (nom, couleur, ordre, centre) | Connecté, même site, `sky:write` | `id` (chemin, UUID) | `DomainUpdate` : `name`, `color`, `position`, `hubId` facultatif | 200, `Domain` | 400 (dont centre inconnu), 401, 403, 404, 413, 415, 500, 503 |
 | 16 | DELETE | `/api/v1/domains/{id}` | Supprimer un domaine et, en cascade, ses paliers | Connecté, même site, `sky:write` | `id` (chemin, UUID) | Aucun | 204, sans corps | 400, 401, 403, 404, 500, 503 |
-| 17 | PUT | `/api/v1/domains/order` | Réordonner les domaines et changer leur centre | Connecté, même site, `sky:write` | Aucun | `DomainOrder` : liste de `{ id, position, hubId }` | 204, sans corps | 400, 401, 403, 413, 415, 500, 503 |
+| 17 | PUT | `/api/v1/domains/order` | Réordonner les domaines et changer leur centre | Connecté, même site, `sky:write` | Aucun | `DomainOrder` : liste de `{ id, position, hubId }` | 204, sans corps | 400, 401, 403, 404, 413, 415, 500, 503 |
 | 18 | GET | `/api/v1/stars` | Lister les paliers avec leur statut | Connecté, `sky:read` | `domainId` (requête, UUID, facultatif), `status` (requête, `achieved`, `available` ou `locked`, facultatif) | Aucun | 200, `Star[]` | 400 (filtre invalide), 401, 403, 500, 503 |
 | 19 | POST | `/api/v1/stars` | Créer un palier avec ses prérequis | Connecté, même site, `sky:write` | Aucun | `StarCreate` : tous les champs de `Star` sauf `createdAt` et `status`, `id` facultatif | 201, `Star` et en-tête `Location` | 400 (dont prérequis ou domaine inconnu), 401, 403, 409 (règle métier, id déjà pris), 413, 415, 500, 503 |
 | 20 | GET | `/api/v1/stars/{id}` | Lire un palier | Connecté, `sky:read` | `id` (chemin, UUID) | Aucun | 200, `Star` | 400, 401, 403, 404, 500, 503 |
@@ -374,7 +374,9 @@ Content-Security-Policy et journal des événements de sécurité. En bref :
   publique du projet, `iss`, `aud` et `exp` ;
 - le site ne stocke aucun mot de passe : Supabase Auth les hache avec bcrypt, et le site refuse
   ceux de plus de 72 octets, que bcrypt couperait ;
-- chaque utilisateur ne voit et ne modifie que son ciel ; l'objet d'un autre répond **404** ;
+- chaque utilisateur ne voit et ne modifie que son ciel ; l'objet d'un autre répond **404**. La
+  propriété est vérifiée deux fois : par le serveur, qui filtre chaque requête sur l'utilisateur,
+  et par la row level security de la base ;
 - les pages n'exécutent que les scripts portant le nonce de leur requête ; les pages sont donc
   rendues à chaque requête ;
 - les refus d'authentification, les jetons émis et les violations de la politique sont écrits en

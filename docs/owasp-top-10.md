@@ -84,6 +84,7 @@ autre.
 | Clés étrangères composites `(id, user_id)` : un palier ne peut pas pointer vers le domaine ou le prérequis d'un autre compte | mêmes migrations |
 | Politiques réservées au rôle `authenticated` : sans session (rôle `anon`), aucune ligne n'est lisible ni modifiable, même si les privilèges par défaut de Supabase lui ouvrent les tables | mêmes migrations (`for all to authenticated`) |
 | L'objet d'un autre compte répond **404**, comme un objet inexistant : pas d'énumération | `lib/services/*`, matrice de [securite-api.md §6](securite-api.md#6-rôles-et-droits) |
+| Propriété vérifiée deux fois : chaque requête du serveur filtre sur `user_id`, en plus de la row level security ; une écriture groupée qui cite l'objet d'un autre est refusée en entier (404) | `lib/services/rows.ts`, `lib/data.ts` |
 | L'identifiant de l'URL fait foi, quel que soit le corps envoyé | `app/api/v1/stars/[id]/route.ts` |
 | Scopes `sky:read` et `sky:write` : un jeton limité à la lecture reçoit **403** `insufficient_scope` sur chaque écriture, et la base refuse aussi ses écritures quand Supabase est appelé directement ; le jeton ne peut pas élargir son scope | `lib/api/handler.ts`, `lib/actions/run.ts`, `supabase/migrations/0004_token_scopes.sql`, [securite-api.md §6](securite-api.md#scopes) |
 | Écritures par cookie venues d'un autre site refusées (contrôle de `Origin`) ; Server Actions protégées par Next.js ; cookies `SameSite=Lax` | `lib/api/handler.ts`, [securite-api.md §7](securite-api.md#7-requêtes-venues-dun-autre-site-csrf) |
@@ -94,7 +95,9 @@ autre.
 **Tests** : `tests/api.test.ts` (« answers 401… », « refuses a write sent with the cookie from
 another site », « answers 404 for a star that does not exist », « updates the star named in the
 path, whatever the body says »), `tests/contract.test.ts`, `tests/services/*.test.ts` (règles de
-propriété dans les services), `tests/security/proxy.test.ts`.
+propriété dans les services), `tests/security/access.test.ts` (chaque opération protégée : sans
+jeton, avec un scope insuffisant, sur l'objet d'un autre), `tests/security/ownership.test.ts`
+(propriété tenue même sans row level security), `tests/security/proxy.test.ts`.
 
 **Ce qui reste**
 

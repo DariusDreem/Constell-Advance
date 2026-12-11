@@ -287,6 +287,13 @@ modifier et supprimer ses lignes ; aucun autre compte ne peut rien en faire.
   requête ; la base le vérifie encore (`with check ((select auth.uid()) = user_id)`).
 - Lecture, modification et suppression passent par la row level security : la ligne d'un autre
   compte est invisible, comme si elle n'existait pas.
+- Le serveur vérifie aussi la propriété lui-même, sans compter sur la base : chaque requête de
+  `lib/data.ts` et de `lib/services/` filtre sur `user_id` = l'utilisateur du jeton vérifié. Une
+  politique supprimée ou élargie par erreur, ou un client qui contournerait les politiques,
+  n'ouvrirait donc pas le ciel d'un autre.
+- Les écritures groupées (`PUT /hubs/placement`, `PUT /domains/order`) vérifient d'abord que
+  chaque identifiant est à l'utilisateur (`checkOwned`, `lib/services/rows.ts`) : un seul
+  identifiant d'un autre, ou inconnu, refuse toute la requête (**404**) et rien n'est écrit.
 - Les liens entre lignes (domaine → centre, palier → domaine, prérequis → palier) passent par des
   clés étrangères composites `(id, user_id)` : on ne peut relier que ses propres lignes.
 - Le visiteur n'a ni jeton ni session : pour la base, il est le rôle `anon`, à qui aucune
@@ -319,14 +326,14 @@ Toute écriture envoyée avec le cookie depuis un autre site reçoit **403** ava
 | `GET` | `/api/v1/hubs/{id}` | Connecté | `sky:read` | Row level security | 401 | 200 | 404 |
 | `PUT` | `/api/v1/hubs/{id}` | Connecté | `sky:write` | Row level security ; l'`id` du chemin l'emporte sur le corps | 401 | 200 | 404 |
 | `DELETE` | `/api/v1/hubs/{id}` | Connecté | `sky:write` | Row level security ; ses domaines reviennent au centre principal | 401 | 204 | 404 |
-| `PUT` | `/api/v1/hubs/placement` | Connecté | `sky:write` | Row level security sur `hubs` ; `sky_settings` écrit avec `user_id` = `sub` | 401 | 204 | 204, mais le centre d'un autre n'est pas modifié (aucune ligne visible) |
+| `PUT` | `/api/v1/hubs/placement` | Connecté | `sky:write` | Chaque `hubId` vérifié avant d'écrire ; row level security sur `hubs` ; `sky_settings` écrit avec `user_id` = `sub` | 401 | 204 | 404, aucune position enregistrée |
 | `DELETE` | `/api/v1/hubs/placement` | Connecté | `sky:write` | Row level security : ne remet à zéro que ses centres et ses réglages | 401 | 204 | 204, sans effet sur le ciel d'un autre |
 | `GET` | `/api/v1/domains` | Connecté | `sky:read` | Row level security sur `domains` | 401 | 200, ses domaines | 200, ses propres domaines seulement |
 | `POST` | `/api/v1/domains` | Connecté | `sky:write` | `user_id` = `sub` ; clé composite vers le centre | 401 | 201 | 409 s'il reprend l'`id` d'un autre ; 400 si `hubId` est le centre d'un autre |
 | `GET` | `/api/v1/domains/{id}` | Connecté | `sky:read` | Row level security | 401 | 200 | 404 |
 | `PUT` | `/api/v1/domains/{id}` | Connecté | `sky:write` | Row level security ; clé composite vers le centre | 401 | 200 | 404 ; 400 si `hubId` est le centre d'un autre |
 | `DELETE` | `/api/v1/domains/{id}` | Connecté | `sky:write` | Row level security ; ses paliers sont supprimés avec lui | 401 | 204 | 404 |
-| `PUT` | `/api/v1/domains/order` | Connecté | `sky:write` | Row level security ; clé composite vers le centre | 401 | 204 | 204, mais le domaine d'un autre n'est pas modifié ; 400 si `hubId` est le centre d'un autre |
+| `PUT` | `/api/v1/domains/order` | Connecté | `sky:write` | Chaque `id` vérifié avant d'écrire ; row level security ; clé composite vers le centre | 401 | 204 | 404, aucun domaine déplacé ; 400 si `hubId` est le centre d'un autre |
 | `GET` | `/api/v1/stars` | Connecté | `sky:read` | Row level security sur `stars` | 401 | 200, ses paliers | 200, ses propres paliers seulement |
 | `POST` | `/api/v1/stars` | Connecté | `sky:write` | `user_id` = `sub` ; clés composites vers les domaines et les prérequis | 401 | 201 ; 409 si une règle métier l'interdit | 409 s'il reprend l'`id` d'un autre ; 400 si le domaine ou un prérequis est à un autre |
 | `GET` | `/api/v1/stars/{id}` | Connecté | `sky:read` | Row level security | 401 | 200 | 404 |
@@ -367,11 +374,11 @@ main dans le cookie) reçoit « Cette session ne permet que la lecture… » et 
 | Action | `signOut` | Session | — | Révoque les jetons de rafraîchissement de ce compte | Sans effet, retour à l'accueil | Session fermée | Ne ferme que sa propre session |
 | Action | `saveHub` | Session | `sky:write` | Comme `POST` et `PUT /hubs` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé par la base, rien n'est écrit |
 | Action | `deleteHub` | Session | `sky:write` | Comme `DELETE /hubs/{id}` | « Ta session a expiré : reconnecte-toi. » | Supprimé | Répond « succès » (suppression idempotente), mais rien n'est supprimé |
-| Action | `placeHubs` | Session | `sky:write` | Comme `PUT /hubs/placement` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Le centre d'un autre n'est pas modifié |
+| Action | `placeHubs` | Session | `sky:write` | Comme `PUT /hubs/placement` | « Ta session a expiré : reconnecte-toi. » | Enregistré | « Un de ces centres n'existe pas. », rien n'est enregistré |
 | Action | `resetHubPlacement` | Session | `sky:write` | Comme `DELETE /hubs/placement` | « Ta session a expiré : reconnecte-toi. » | Remis à zéro | Sans effet sur le ciel d'un autre |
 | Action | `saveDomain` | Session | `sky:write` | Comme `POST` et `PUT /domains` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé par la base, rien n'est écrit |
 | Action | `deleteDomain` | Session | `sky:write` | Comme `DELETE /domains/{id}` | « Ta session a expiré : reconnecte-toi. » | Supprimé | Répond « succès » (suppression idempotente), mais rien n'est supprimé |
-| Action | `arrangeDomains` | Session | `sky:write` | Comme `PUT /domains/order` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Le domaine d'un autre n'est pas modifié ; refusé si le centre est à un autre |
+| Action | `arrangeDomains` | Session | `sky:write` | Comme `PUT /domains/order` | « Ta session a expiré : reconnecte-toi. » | Enregistré | « Un de ces domaines n'existe pas. », rien n'est déplacé ; refusé si le centre est à un autre |
 | Action | `saveStar` | Session | `sky:write` | Comme `POST` et `PUT /stars`, règles métier revérifiées | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé, rien n'est écrit |
 | Action | `deleteStar` | Session | `sky:write` | Comme `DELETE /stars/{id}` | « Ta session a expiré : reconnecte-toi. » | Supprimé | Répond « succès » (suppression idempotente), mais rien n'est supprimé |
 
@@ -396,12 +403,22 @@ main dans le cookie) reçoit « Cette session ne permet que la lecture… » et 
 | ------------------- | ------------------------------------------------------------------------ | -------------------------------------------- |
 | Route de l'API      | Jeton ou session valides (401), scope de l'opération (403), origine des écritures par cookie (403) | `lib/api/handler.ts` |
 | Server Actions      | Session valide, scope `sky:write`                                        | `lib/actions/run.ts`                         |
-| Services métier     | Validation des données (400), règles des paliers (409)                   | `lib/services/`, `lib/validation.ts`         |
+| Services métier     | Propriété : filtre `user_id` sur chaque requête, identifiants des écritures groupées vérifiés avant d'écrire (404) ; validation des données (400) ; règles des paliers (409) | `lib/services/`, `lib/data.ts`, `lib/validation.ts` |
 | Base de données     | Row level security `auth.uid() = user_id` et scope de la session (`session_has_scope`) sur les 5 tables, en lecture et en écriture ; droits accordés au seul rôle `authenticated` ; clés étrangères composites | `supabase/migrations/*.sql` |
 
 Les tests de `tests/services/` utilisent une base simulée qui applique la même row level security,
 scopes compris (`tests/helpers/fake-supabase.ts`) : Alice n'y lit ni ne modifie jamais le ciel de
-Bob, et une session `sky:read` n'y écrit rien.
+Bob, et une session `sky:read` n'y écrit rien. Deux tests vérifient chaque couche séparément :
+
+- `tests/security/access.test.ts` prend la liste des 19 opérations protégées dans le contrat et
+  les appelle toutes de trois façons : sans jeton valide (**401**, rien n'est lu), avec un jeton
+  `sky:read` (**403** sur chaque écriture, rien n'est écrit) et sur l'objet de Bob (refus de la
+  matrice, ciel de Bob intact et absent de la réponse). Une opération ajoutée au contrat sans ces
+  cas fait échouer le test.
+- `tests/security/ownership.test.ts` coupe la row level security de la base simulée, comme si les
+  politiques avaient disparu : Alice ne lit ni ne modifie toujours rien du ciel de Bob, et chaque
+  requête envoyée par les services nomme son `user_id`. Retirer un seul de ces filtres du code
+  fait échouer le test (vérifié pour chacun des 14 filtres).
 
 ## 7. Requêtes venues d'un autre site (CSRF)
 
@@ -524,6 +541,8 @@ adresse) mais ne la bloque pas.
 | Mot de passe : 8 caractères au moins, 72 octets au plus (accents et émojis comptés en octets), refusé avant d'appeler Supabase | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Automatique |
 | Réglages de mot de passe du projet Supabase (mots de passe fuités, longueur, caractères) | Tableau de bord Supabase | **À vérifier** |
 | Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée, la JWKS est joignable depuis Vercel | Preview Vercel avec Supabase : se connecter sur le site, puis appeler `GET /api/v1/sky` avec un jeton | **À exécuter** |
+| Chaque opération protégée du contrat : 401 sans jeton, 403 en écriture avec `sky:read`, objet d'un autre refusé et intact | `tests/security/access.test.ts` | Automatique |
+| Propriété vérifiée par le serveur même sans row level security ; chaque requête filtre sur `user_id` | `tests/security/ownership.test.ts` | Automatique |
 | Scopes : 403 `insufficient_scope` avant toute lecture, émission, renouvellement, enregistrement unique, refus par la base simulée | `tests/api.test.ts`, `tests/services/session.test.ts`, `tests/security/scopes.test.ts`, `tests/actions/run.test.ts` | Automatique |
 | Migration `0004_token_scopes.sql` exécutée ; un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Projet Supabase, client HTTP | **À exécuter** |
 | Option *Secure password change* de Supabase Auth | Tableau de bord Supabase | **À vérifier** |
