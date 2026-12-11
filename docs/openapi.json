@@ -1693,7 +1693,8 @@
               "password": {
                 "type": "string",
                 "minLength": 8,
-                "maxLength": 72
+                "maxLength": 72,
+                "description": "8 caractères au moins, 72 octets au plus en UTF-8 (limite de bcrypt, avec lequel Supabase Auth hache les mots de passe)."
               },
               "scope": {
                 "description": "Scopes demandés, séparés par une espace : sky:read, sky:write (qui donne aussi sky:read). Tous si absent. Au renouvellement, le jeton garde le scope accordé à sa première émission.",

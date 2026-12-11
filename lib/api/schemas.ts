@@ -5,6 +5,7 @@ import {
   domainSchema,
   hubPlacementSchema,
   hubSchema,
+  passwordSchema,
   starFields,
 } from "@/lib/validation";
 import type { HubView, SkyView, StarView } from "./sky";
@@ -85,7 +86,9 @@ export const TokenRequest = z.discriminatedUnion("grant_type", [
   z.object({
     grant_type: z.literal("password"),
     username: z.email().describe("Email du compte."),
-    password: z.string().min(8).max(72),
+    password: passwordSchema.describe(
+      "8 caractères au moins, 72 octets au plus en UTF-8 (limite de bcrypt, avec lequel Supabase Auth hache les mots de passe).",
+    ),
     scope,
   }),
   z.object({

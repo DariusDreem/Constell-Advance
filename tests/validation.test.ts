@@ -219,6 +219,7 @@ describe("credentialsSchema", () => {
   it.each([
     ["8 caractères (minimum)", "x".repeat(8)],
     ["72 caractères (maximum de bcrypt, utilisé par Supabase Auth)", "x".repeat(72)],
+    ["36 lettres accentuées, soit 72 octets", "é".repeat(36)],
   ])("accepte un mot de passe de %s", (_label, password) => {
     // Act & Assert
     expect(accepts(credentialsSchema, { email: "alice@exemple.fr", password })).toBe(true);
@@ -227,6 +228,9 @@ describe("credentialsSchema", () => {
   it.each([
     ["un mot de passe de 7 caractères", { email: "alice@exemple.fr", password: "x".repeat(7) }, "password"],
     ["un mot de passe de 73 caractères", { email: "alice@exemple.fr", password: "x".repeat(73) }, "password"],
+    // bcrypt counts bytes: 37 accented letters are 37 characters but 74 bytes.
+    ["37 lettres accentuées (74 octets)", { email: "alice@exemple.fr", password: "é".repeat(37) }, "password"],
+    ["19 émojis (76 octets)", { email: "alice@exemple.fr", password: "🔭".repeat(19) }, "password"],
     ["un email invalide", { email: "alice@", password: "motdepasse" }, "email"],
     ["un email absent", { email: null, password: "motdepasse" }, "email"],
   ])("refuse %s", (_label, input, path) => {

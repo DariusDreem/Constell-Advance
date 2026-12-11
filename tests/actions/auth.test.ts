@@ -214,13 +214,15 @@ describe("signUp", () => {
     ["un email invalide", "alice", "motdepasse"],
     ["un mot de passe de moins de 8 caractères", "alice@exemple.fr", "court"],
     ["un mot de passe de plus de 72 caractères", "alice@exemple.fr", "x".repeat(73)],
+    ["un mot de passe de 37 lettres accentuées (74 octets)", "alice@exemple.fr", "é".repeat(37)],
   ])("refuse %s sans interroger Supabase", async (_label, email, password) => {
     // Act
     const state = await signUp(EMPTY, form(email, password));
 
     // Assert
     expect(state).toEqual({
-      error: "Entre un email valide et un mot de passe d'au moins 8 caractères.",
+      error:
+        "Entre un email valide et un mot de passe de 8 caractères au moins et 72 octets au plus (une lettre accentuée en compte deux).",
       notice: null,
     });
     expect(auth.signUp).not.toHaveBeenCalled();

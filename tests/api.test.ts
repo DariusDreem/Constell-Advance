@@ -374,6 +374,19 @@ describe("token endpoint", () => {
     expect(auth.refreshSession).toHaveBeenCalledWith({ refresh_token: "refresh" });
   });
 
+  it("refuses a password longer than the 72 bytes bcrypt reads, before asking Supabase", async () => {
+    const response = await tokenRoute.POST(
+      request("/api/v1/auth/token", {
+        method: "POST",
+        body: { grant_type: "password", username: "a@example.com", password: "é".repeat(37) },
+      }),
+      noParams,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_request" });
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
   it("answers with OAuth errors", async () => {
     auth.signInWithPassword.mockResolvedValue({
       data: { session: null },
