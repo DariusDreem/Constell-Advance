@@ -23,6 +23,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 ### Modifié
 
 - Toutes les pages sont rendues à chaque requête (et non plus servies depuis une coquille statique), pour que leurs scripts portent le nonce de la Content-Security-Policy.
+- Matrice des droits de `docs/securite-api.md` réécrite par point d'entrée : chaque route de l'API, page, route du serveur et Server Action (40 lignes), avec sa règle de propriété et la réponse du visiteur, du propriétaire et d'un autre utilisateur ; `tests/security/matrice.test.ts` la compare au code et au contrat.
 
 ### Corrigé
 
