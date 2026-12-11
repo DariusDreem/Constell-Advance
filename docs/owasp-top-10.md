@@ -54,7 +54,7 @@ document s'y réfère au lieu de le répéter.
 | ------ | ---------- | ---------- | ------------ |
 | A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes **À exécuter** (E2E-C08) |
 | A02 Mauvaise configuration | Oui | Partiel | HSTS laissé à Vercel et réglages du projet Supabase : **À exécuter** |
-| A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ; protection de `main` **À exécuter** |
+| A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ni de `npm audit` en CI |
 | A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; type de clé de signature des JWT **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
@@ -157,8 +157,10 @@ GitHub et du build Vercel.
 | `npm audit` et `npm audit --omit=dev` : **0 vulnérabilité** le 10 décembre 2026 | constat local, voir ci-dessous |
 | `swagger-ui-dist` chargé depuis jsDelivr en version figée (5.36.0) avec Subresource Integrity | `app/api/docs/route.ts` |
 | Télémétrie de Redocly coupée en CI | `redocly.yaml` |
+| `main` protégée par un ensemble de règles du dépôt : pull request obligatoire, suppression et réécriture d'historique (*force push*) interdites, contrôles « Lint, types et tests » et « Vercel » obligatoires, alertes CodeQL de sévérité élevée ou plus bloquantes | réglages GitHub, voir ci-dessous |
 
-**Tests** : la CI (lint, types, tests, contrat OpenAPI) bloque toute pull request ;
+**Tests** : la CI (lint, types, tests, contrat OpenAPI) bloque toute pull request, puisque ce
+contrôle est obligatoire pour fusionner dans `main` ;
 `tests/security/csp.test.ts` vérifie les attributs `integrity` de la page Swagger.
 
 **Ce qui reste**
@@ -170,9 +172,14 @@ GitHub et du build Vercel.
   `npm sbom --sbom-format cyclonedx`, conservée en artefact de CI.
 - **Recommandation** : ajouter `npm audit --omit=dev --audit-level=high` à la CI, pour qu'une
   faille connue bloque la pull request sans attendre Dependabot.
-- **À exécuter** : vérifier dans les réglages GitHub que `main` est protégée (pull request et CI
-  obligatoires) et que les alertes Dependabot sont actives. Ce lot ne touche pas aux réglages
-  du dépôt.
+- **Constaté** le 11 décembre 2026 par l'API publique de GitHub (`/repos/…/rules/branches/main`) :
+  les règles de `main` sont celles du tableau, plus des fils de discussion résolus avant fusion
+  et une couverture de 40 % au moins, sans baisse de plus de 2 points. Aucune approbation n'est
+  exigée (0 relecture), ce qui convient à un projet mené seul. Le job `e2e` n'est pas un contrôle
+  obligatoire, choix fait quand il a été créé.
+- **À exécuter** : la liste des comptes autorisés à contourner ces règles et l'activation des
+  alertes Dependabot ne sont visibles qu'avec un accès administrateur au dépôt. Ce lot ne touche
+  pas aux réglages du dépôt.
 
 ## A04 : Défaillances cryptographiques (Cryptographic Failures)
 
@@ -299,7 +306,8 @@ reçues du client.
   (`app/api/docs/route.ts`).
 - Empreintes `integrity` de chaque paquet dans `package-lock.json`, vérifiées par `npm ci`.
 - Aucune désérialisation d'objets : les corps sont du JSON lu par `JSON.parse` puis validé par Zod.
-- Build et déploiement depuis le dépôt Git (Vercel), après la CI.
+- Build et déploiement depuis le dépôt Git (Vercel) ; rien n'arrive dans `main` sans pull request
+  ni sans CI verte (règles de `main`, voir A03).
 - Les identifiants des Server Actions sont générés par Next.js à chaque build, non devinables.
 
 **Tests** : `tests/security/csp.test.ts` (hash et `integrity` de la page Swagger),
