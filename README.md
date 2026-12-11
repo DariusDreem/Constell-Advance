@@ -196,7 +196,7 @@ celui de l'URI (un `id` dans le corps est ignoré).
 | --------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `HubPlacement`  | Liste (100 au plus) de `{ hubId, x, y }` ; `hubId` est l'UUID d'un centre ou `"main"` (centre principal) ; `x` et `y` entre −1 000 000 et 1 000 000 |
 | `DomainOrder`   | Liste (200 au plus) de `{ id, position, hubId }` ; `hubId` facultatif (omis : centre inchangé)                      |
-| `TokenRequest`  | `grant_type=password` avec `username` (email) et `password` (8 à 72 caractères), ou `grant_type=refresh_token` avec `refresh_token` ; `scope` facultatif (`sky:read`, `sky:write`, séparés par une espace) ; en formulaire ou en JSON |
+| `TokenRequest`  | `grant_type=password` avec `username` (email) et `password` (8 caractères au moins, 72 octets au plus), ou `grant_type=refresh_token` avec `refresh_token` ; `scope` facultatif (`sky:read`, `sky:write`, séparés par une espace) ; en formulaire ou en JSON |
 | `Token`         | `access_token`, `token_type` (`bearer`), `expires_in` (secondes), `refresh_token`, `scope` (scopes accordés), `user` |
 
 ### Arbre des URI
@@ -372,6 +372,8 @@ Content-Security-Policy et journal des événements de sécurité. En bref :
 
 - chaque jeton est vérifié à chaque requête : algorithme `ES256` imposé, signature avec la clé
   publique du projet, `iss`, `aud` et `exp` ;
+- le site ne stocke aucun mot de passe : Supabase Auth les hache avec bcrypt, et le site refuse
+  ceux de plus de 72 octets, que bcrypt couperait ;
 - chaque utilisateur ne voit et ne modifie que son ciel ; l'objet d'un autre répond **404** ;
 - les pages n'exécutent que les scripts portant le nonce de leur requête ; les pages sont donc
   rendues à chaque requête ;

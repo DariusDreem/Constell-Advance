@@ -191,7 +191,7 @@ contrôle est obligatoire pour fusionner dans `main` ;
 | Protection | Où |
 | ---------- | -- |
 | HTTPS de bout en bout (Vercel, Supabase) | hébergement |
-| Mots de passe jamais stockés ni journalisés par le site : Supabase Auth les hache | `lib/actions/auth.ts`, `lib/security/log.ts` |
+| Mots de passe jamais stockés ni journalisés par le site : Supabase Auth les hache avec bcrypt (coût 10, sel aléatoire) ; Argon2id écarté, car il demanderait la clé `service_role` dans le serveur | `lib/actions/auth.ts`, `lib/security/log.ts`, [securite-api.md §2](securite-api.md#mots-de-passe) |
 | JWT signés par Supabase avec une clé ECC P-256 et vérifiés à chaque requête : algorithme `ES256` imposé, signature (JWKS du projet), `iss`, `aud`, `exp` | `lib/supabase/jwt.ts`, [securite-api.md §2](securite-api.md#2-jetons-et-jwt) |
 | Nonce de 128 bits tiré par `crypto.getRandomValues`, nouveau à chaque requête | `lib/security/csp.ts` |
 | Journal sans mot de passe, jeton, email ni query string | `lib/security/log.ts` |
@@ -271,7 +271,7 @@ refused business rule into a 409 »).
 | Protection | Où |
 | ---------- | -- |
 | Authentification déléguée à Supabase Auth (hachage, confirmation de l'email, flux PKCE au retour du lien) | `lib/actions/auth.ts`, `app/auth/callback/route.ts`, [securite-api.md §3](securite-api.md#3-oauth-20) |
-| Mot de passe de 8 à 72 caractères, vérifié côté serveur (72 = limite de bcrypt) | `lib/validation.ts` (`credentialsSchema`) |
+| Mot de passe de 8 caractères au moins et 72 octets au plus en UTF-8 (limite de bcrypt), vérifié côté serveur à l'inscription, à la connexion et sur `POST /auth/token` | `lib/validation.ts` (`passwordSchema`) |
 | Même message pour un email inconnu et un mauvais mot de passe : pas d'énumération des comptes | `lib/actions/auth.ts` |
 | Tentatives trop nombreuses limitées par Supabase et journalisées (`auth.token.rate_limited`) | `app/api/v1/auth/token/route.ts` |
 | Retour du lien de confirmation sans paramètre de redirection : pas de redirection ouverte | `app/auth/callback/route.ts` |

@@ -103,6 +103,42 @@ oubliait un contrôle, la base ne rendrait ni ne modifierait les lignes d'un aut
 
 Le jeton n'est jamais écrit dans le journal (section 9), ni stocké côté serveur.
 
+### Mots de passe
+
+Le site ne stocke aucun mot de passe. Il les transmet à Supabase Auth (connexion et inscription
+sur le site, `POST /api/v1/auth/token`) sans les garder ni les écrire dans le journal.
+
+| Élément             | Ce qui est fait                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| Algorithme          | **bcrypt**, choisi par Supabase Auth et non réglable ; un sel aléatoire par mot de passe ; empreinte dans `auth.users.encrypted_password` |
+| Coût                | 10 (`bcrypt.DefaultCost` dans le code de Supabase Auth ; les empreintes commencent par `$2a$10$`), le minimum que l'OWASP demande pour bcrypt |
+| Limite de 72 octets | bcrypt ne lit que les 72 premiers octets : deux mots de passe identiques jusque-là auraient la même empreinte. Le site refuse un mot de passe plus long, compté en octets UTF-8 (une lettre accentuée en compte deux), avant d'appeler Supabase : `passwordSchema` dans `lib/validation.ts`, utilisé à l'inscription, à la connexion et par `POST /auth/token` |
+| Longueur minimale   | 8 caractères, vérifiés par le site                                                                |
+
+**Pourquoi bcrypt et pas Argon2id** (décision du 2026-12-11). L'OWASP recommande Argon2id en
+premier choix, et accepte bcrypt avec un coût d'au moins 10 et la limite de 72 octets. Supabase
+Auth hache toujours les nouveaux mots de passe avec bcrypt. Pour obtenir Argon2id, il faudrait
+hacher dans le serveur, puis importer l'empreinte par l'API d'administration de Supabase
+(`password_hash`, qui accepte Argon2id) :
+
+- le serveur aurait besoin de la clé `service_role`, qui contourne la row level security : sa
+  fuite exposerait le ciel de tous les utilisateurs ;
+- le mot de passe en clair passerait par notre code, et Supabase ne pourrait plus appliquer ses
+  règles de robustesse ni sa détection des mots de passe fuités ;
+- un mot de passe changé directement auprès de Supabase repasserait en bcrypt.
+
+Le gain d'Argon2id ne compte que si la table des comptes de Supabase fuitait et qu'un attaquant
+cherchait à casser les empreintes hors ligne. Il pèse moins que ces risques.
+
+**Réglages du projet Supabase, À vérifier dans le tableau de bord** : la protection contre les
+mots de passe fuités (HaveIBeenPwned, offre Pro et au-delà), la longueur minimale et les
+caractères exigés (le NIST demande 15 caractères quand le mot de passe est le seul facteur), et
+l'option *Secure password change*.
+
+Sources : [Supabase, Password security](https://supabase.com/docs/guides/auth/password-security),
+[code de Supabase Auth, `internal/crypto/password.go`](https://github.com/supabase/auth/blob/master/internal/crypto/password.go),
+[OWASP, Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+
 ## 3. OAuth 2.0
 
 `POST /api/v1/auth/token` suit la RFC 6749 :
@@ -485,6 +521,8 @@ adresse) mais ne la bloque pas.
 | Matrice : chaque route, page et Server Action a sa ligne, avec les trois rôles ; accès et scope identiques au contrat | `tests/security/matrice.test.ts` | Automatique |
 | Contrat : scope de chaque opération, 401 et 403 décrits sur chaque opération protégée | `tests/openapi.test.ts` | Automatique |
 | Jeton : algorithme `ES256` imposé, signature, `iss`, `aud`, `exp`, `sub`, `role`, `session_id` ; clés indisponibles → 503 ; cookie vérifié comme le jeton Bearer | `tests/security/jwt.test.ts`, `tests/services/session.test.ts`, `tests/security/proxy.test.ts` | Automatique |
+| Mot de passe : 8 caractères au moins, 72 octets au plus (accents et émojis comptés en octets), refusé avant d'appeler Supabase | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Automatique |
+| Réglages de mot de passe du projet Supabase (mots de passe fuités, longueur, caractères) | Tableau de bord Supabase | **À vérifier** |
 | Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée, la JWKS est joignable depuis Vercel | Preview Vercel avec Supabase : se connecter sur le site, puis appeler `GET /api/v1/sky` avec un jeton | **À exécuter** |
 | Scopes : 403 `insufficient_scope` avant toute lecture, émission, renouvellement, enregistrement unique, refus par la base simulée | `tests/api.test.ts`, `tests/services/session.test.ts`, `tests/security/scopes.test.ts`, `tests/actions/run.test.ts` | Automatique |
 | Migration `0004_token_scopes.sql` exécutée ; un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Projet Supabase, client HTTP | **À exécuter** |
