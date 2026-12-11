@@ -364,15 +364,17 @@ export function Workspace({
         onResetPlacement={resetPlacement}
       />
 
-      <main id="contenu" tabIndex={-1} className="relative min-w-0 flex-1">
+      <main id="contenu" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col">
         <h1 className="sr-only">Ton ciel de paliers</h1>
         {/* The toolbar comes first, so that the keyboard reaches it right after
-            the skip link; it is drawn over the top of the sky. */}
-        <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex items-start justify-between gap-3">
-          {live ? (
-            <span />
-          ) : (
-            <p className="glass pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full px-4 py-2 text-xs text-white/75">
+            the skip link. It stays in the flow, drawn over the sky (which fills
+            <main>) and above the list: on a narrow screen it wraps onto several
+            lines, and the list starts below it instead of under it (RGAA 10.11).
+            Each group keeps its natural width, capped at the toolbar's, so a
+            group that no longer fits moves to the next line. */}
+        <div className="pointer-events-none relative z-10 flex shrink-0 flex-wrap items-start justify-between gap-3 p-4">
+          {!live && (
+            <p className="glass pointer-events-auto flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-4 py-2 text-xs text-white/75">
               <span className="font-medium text-white">Ciel de démonstration</span>
               <span>Explore librement : rien n&apos;est enregistré.</span>
               <Link href="/register" className="link font-medium text-violet-200">
@@ -380,7 +382,7 @@ export function Workspace({
               </Link>
             </p>
           )}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+          <div className="pointer-events-auto ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
             <ViewSwitch view={view} onChange={setView} />
             <AnimationToggle />
             <button
@@ -516,7 +518,7 @@ function EmptyHint({ title, children }: { title: string; children: React.ReactNo
 
 function Legend() {
   return (
-    <ul className="glass pointer-events-none absolute bottom-4 left-[8.75rem] flex h-9 items-center gap-4 rounded-full px-4 text-[11px] text-white/65">
+    <ul className="glass pointer-events-none absolute bottom-4 left-[8.75rem] flex min-h-9 max-w-[calc(100%-9.75rem)] flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-4 py-2 text-[11px] text-white/65">
       <li className="flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full bg-white shadow-[0_0_8px_#fff]" />
         Atteinte

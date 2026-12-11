@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { NOT_CONFIGURED } from "../lib/actions/types";
 import { waitForSky } from "./helpers";
 
@@ -193,6 +193,50 @@ test.describe("connexion et inscription, sans comptes activés", () => {
     await expect(page.getByLabel("Mot de passe").filter({ visible: true })).toHaveAccessibleDescription(
       "8 caractères minimum.",
     );
+  });
+});
+
+test.describe("petit écran (320 px de large, RGAA 10.11)", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  /** What sticks out of the window on the right, in the main zone: nothing is expected. */
+  const overflowing = (page: Page) =>
+    page.getByRole("main").evaluate((main) =>
+      [...main.querySelectorAll("*")]
+        .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+        .map((element) => `${element.tagName} ${element.textContent?.trim().slice(0, 30)}`),
+    );
+
+  test("la barre d'outils et la légende du ciel tiennent dans la fenêtre", async ({ page }) => {
+    // Arrange
+    await page.goto("/");
+    await waitForSky(page);
+    await page.getByRole("button", { name: "Réduire le panneau" }).click();
+
+    // Assert
+    expect(await overflowing(page)).toEqual([]);
+    for (const name of ["Liste", "Mettre les animations en pause", "Nouveau palier"]) {
+      await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.getByText("Verrouillée")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("la liste commence sous la barre d'outils, sans que le bandeau la recouvre", async ({ page }) => {
+    // Arrange
+    await page.goto("/");
+    await waitForSky(page);
+    await page.getByRole("button", { name: "Réduire le panneau" }).click();
+
+    // Act
+    await page.getByRole("button", { name: "Liste" }).click();
+
+    // Assert
+    const banner = await page.getByText("Ciel de démonstration").locator("..").boundingBox();
+    const toolbar = await page.getByRole("button", { name: "Nouveau palier" }).boundingBox();
+    const title = await page.getByRole("heading", { level: 2, name: "Liste des paliers" }).boundingBox();
+    expect(title!.y).toBeGreaterThanOrEqual(banner!.y + banner!.height);
+    expect(title!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height);
+    expect(await overflowing(page)).toEqual([]);
   });
 });
 

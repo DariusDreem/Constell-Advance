@@ -51,7 +51,7 @@ export function SkyList({
     <section
       id="liste-paliers"
       aria-labelledby={SKY_LIST_HEADING_ID}
-      className="scroll-thin absolute inset-0 overflow-y-auto px-4 pt-20 pb-10"
+      className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-10"
     >
       <div className="mx-auto flex max-w-2xl flex-col gap-6">
         <header className="flex flex-col gap-1">
