@@ -3,7 +3,8 @@
 Ce document décrit comment Constellation authentifie ses utilisateurs, ce que chacun a le droit de
 faire, comment le contrat de l'API est vérifié, et ce que le navigateur et le serveur font pour
 limiter les attaques. Chaque affirmation renvoie au code ou au test qui la porte. Ce qui n'a pas pu
-être vérifié automatiquement est marqué **À exécuter**.
+être vérifié automatiquement est marqué **À exécuter**. L'analyse des risques de l'OWASP Top 10
+(2025), qui s'appuie sur ce document, est dans [owasp-top-10.md](owasp-top-10.md).
 
 ## Sommaire
 
