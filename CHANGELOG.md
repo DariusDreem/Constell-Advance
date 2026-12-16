@@ -46,6 +46,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Accessibilité au clavier et aux lecteurs d'écran : anneau de focus visible partout, focus retenu dans le formulaire d'un palier et rendu à l'élément d'origine, boutons du panneau atteignables au clavier, choix « Importance » et prérequis nommés, consigne du mot de passe et erreur de progression reliées à leur champ, textes pâles et bords de champs portés aux seuils de contraste.
 - Texte visible des étoiles retrouvé dans leur nom accessible (WCAG 2.5.3), défaut relevé par l'audit axe.
 - Requête 1.6 de `http/1-sans-jeton.http` : en production, Vercel refuse avant l'API (403 en texte brut) le JWT non signé ; son résultat attendu le dit désormais. Ajout des requêtes 1.11 (jeton `HS256`) et 1.12 (jeton d'une clé inconnue), et des résultats obtenus en production sans compte dans `http/README.md`.
+- Tests du ciel compatibles avec jsdom 31 : le glissement d'un centre utilise l'identifiant du pointeur de la souris (1), le seul que jsdom 31.1 accepte pour `setPointerCapture()` comme le veut la spécification ; les bornes de la fenêtre d'un palier tolèrent l'arrondi des longueurs CSS à 6 chiffres significatifs (0,01 px), comme dans les navigateurs. Un test du glissement interrompu vérifie d'abord que le centre a bougé.
 
 ## [1.0.0] - 2026-12-09
 

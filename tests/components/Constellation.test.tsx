@@ -384,6 +384,10 @@ describe("Constellation", () => {
   describe("fenêtre du palier sélectionné", () => {
     const POPOVER = <p>Détails du palier</p>;
     const popoverBox = () => screen.getByText("Détails du palier").parentElement as HTMLElement;
+    // Lengths read back from the style are rounded: browsers, and jsdom from 31,
+    // write them with 6 significant digits (604.8199999999999px reads 604.82px).
+    // A sum of them is checked to 0.01 px, under the 1/64 px Chrome lays out on.
+    const ROUNDING = 0.01;
 
     it("n'apparaît qu'une fois le ciel mesuré", () => {
       // Arrange
@@ -424,10 +428,10 @@ describe("Constellation", () => {
         const boxWidth = parseFloat(style.width);
         expect(boxWidth).toBeLessThanOrEqual(320);
         expect(left).toBeGreaterThanOrEqual(12);
-        expect(left + boxWidth).toBeLessThanOrEqual(width - 12);
+        expect(left + boxWidth).toBeLessThanOrEqual(width - 12 + ROUNDING);
         const offset = parseFloat(style.top || style.bottom);
         expect(offset).toBeGreaterThanOrEqual(12);
-        expect(parseFloat(style.maxHeight)).toBeLessThanOrEqual(height - offset - 12);
+        expect(parseFloat(style.maxHeight)).toBeLessThanOrEqual(height - offset - 12 + ROUNDING);
       }
     });
   });
@@ -498,11 +502,16 @@ describe("Constellation", () => {
   });
 
   describe("déplacement des centres", () => {
+    // The mouse's pointer id, in browsers as in jsdom. From 31.1, jsdom models
+    // that one mouse and, as the specification requires, setPointerCapture()
+    // throws NotFoundError for any other id: a pointer that is not active.
+    const MOUSE = 1;
+
     function startDrag(name: string, button = 0) {
-      fireEvent.pointerDown(hubHandle(name), { button, pointerId: 7, clientX: 300, clientY: 300 });
+      fireEvent.pointerDown(hubHandle(name), { button, pointerId: MOUSE, clientX: 300, clientY: 300 });
     }
     const moveTo = (name: string, clientX: number, clientY = 300) =>
-      fireEvent.pointerMove(hubHandle(name), { pointerId: 7, clientX, clientY });
+      fireEvent.pointerMove(hubHandle(name), { pointerId: MOUSE, clientX, clientY });
 
     it("indique qu'un centre se déplace aux flèches ou en le glissant", () => {
       // Act
@@ -590,7 +599,7 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 360);
-      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: 7 });
+      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: MOUSE });
       fireEvent.click(hubHandle("Vie pro")); // the browser's click at the end of the drag
 
       // Assert
@@ -633,7 +642,7 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 302);
-      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: 7 });
+      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: MOUSE });
       fireEvent.click(hubHandle("Vie pro"));
 
       // Assert
@@ -650,7 +659,12 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 400);
-      fireEvent.pointerCancel(hubHandle("Vie pro"), { pointerId: 7 });
+
+      // Assert: the centre follows the pointer, there is a move to undo.
+      expect(hubCentre("Vie pro").x).toBeGreaterThan(pro.x);
+
+      // Act
+      fireEvent.pointerCancel(hubHandle("Vie pro"), { pointerId: MOUSE });
 
       // Assert
       expect(hubCentre("Vie pro")).toEqual(pro);
@@ -684,7 +698,7 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 400);
-      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: 7 });
+      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: MOUSE });
 
       // Assert
       expect(hubCentre("Vie pro")).toEqual(pro);
