@@ -25,6 +25,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - `docs/cahier-de-recettes.md` : 43 scénarios de recette (fonctionnalités, règles métier, comptes, API, sécurité, accessibilité), avec le résultat attendu, le test qui vérifie chacun et son résultat ; critères d'acceptation et procédure pour rejouer la recette.
 - `docs/plan-de-correction.md` : démarche de traitement d'une anomalie (test qui la reproduit, correction, non-régression), échelle de gravité, registre des 15 anomalies corrigées et 5 corrections planifiées.
 - Page 404 et page d'erreur du site, en français (`app/not-found.tsx`, `app/error.tsx`) ; la page d'erreur propose de réessayer et montre la référence de l'erreur, jamais son message.
+- Documentation d'exploitation : architecture avec schémas Mermaid (`docs/architecture.md`), manuels de déploiement, d'utilisation et de mise à jour, description de la CI/CD, table des documents dans le README ; `tests/docs.test.ts` vérifie que chaque lien entre les documents mène à un fichier et à une section qui existent.
 
 ### Modifié
 

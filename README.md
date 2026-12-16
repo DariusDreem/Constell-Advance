@@ -12,6 +12,7 @@ prérequis sont atteints, comme dans un arbre de compétences.
 
 ## Sommaire
 
+- [Documentation](#documentation)
 - [Lancer le site](#lancer-le-site)
 - [Activer les comptes (Supabase)](#activer-les-comptes-supabase)
 - [Commandes](#commandes)
@@ -29,6 +30,25 @@ prérequis sont atteints, comme dans un arbre de compétences.
 - [Règles de placement](#règles-de-placement)
 - [Animations et mouvement réduit](#animations-et-mouvement-réduit)
 - [Accessibilité](#accessibilité)
+
+## Documentation
+
+| Document | Contenu |
+| -------- | ------- |
+| [Architecture](docs/architecture.md) | Services, couches du code, trajet d'une requête, modèle de données, choix techniques (schémas Mermaid) |
+| [Manuel de déploiement](docs/deploiement.md) | Base Supabase, réglages d'authentification, projet Vercel, vérifications, retour arrière |
+| [Manuel d'utilisation](docs/manuel-utilisateur.md) | Le site pas à pas, le clavier, les messages, et l'API pour les développeurs |
+| [Manuel de mise à jour](docs/mise-a-jour.md) | Livrer une modification, dépendances, Next.js, migrations, contrat de l'API, versions |
+| [CI/CD](docs/ci-cd.md) | Jobs de la CI, règles qui protègent `main`, CodeQL, Dependabot, déploiement par Vercel |
+| [Sécurité de l'API et du site](docs/securite-api.md) | Contrat, jetons, OAuth 2.0, droits et scopes, CSP, journal de sécurité |
+| [Analyse OWASP Top 10 (2025)](docs/owasp-top-10.md) | Les dix risques, les protections en place, ce qui reste |
+| [Grille RGAA 4.1.2](docs/grille-rgaa.md) | Audit d'accessibilité critère par critère |
+| [Tests de bout en bout](docs/tests-de-bout-en-bout.md) | Playwright et axe-core, parcours automatisés et manuels |
+| [Cahier de recettes](docs/cahier-de-recettes.md) | Scénarios, résultats attendus, tests et résultats |
+| [Plan de correction](docs/plan-de-correction.md) | Traitement d'une anomalie, registre, corrections planifiées |
+| [Requêtes de refus](http/README.md) | Requêtes à lancer à la main contre l'API, et leurs résultats |
+| [Contrat OpenAPI](docs/openapi.json) | Document OpenAPI 3.1 de l'API, aussi servi sur `/api/docs` |
+| [Journal des modifications](CHANGELOG.md) | Ce qui a changé, version par version |
 
 ## Lancer le site
 
@@ -56,6 +76,9 @@ http://localhost:3000/api/docs.
 4. Dans **Authentication → URL Configuration**, ajoute `http://localhost:3000/auth/callback`
    aux URL de redirection.
 5. Relance `npm run dev`.
+
+Pour mettre le site en ligne (Vercel, réglages de l'authentification, vérifications), voir le
+[manuel de déploiement](docs/deploiement.md).
 
 L'API a besoin de Supabase : sans `.env.local`, ses routes répondent **503**. Il lui faut aussi les
 migrations : un centre ne peut pas être créé tant que `0002` n'a pas été exécutée (**503**), ni un
