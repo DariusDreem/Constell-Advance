@@ -53,7 +53,7 @@ document s'y réfère au lieu de le répéter.
 | Risque | S'applique | Couverture | Ce qui reste |
 | ------ | ---------- | ---------- | ------------ |
 | A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes **À exécuter** (E2E-C08) |
-| A02 Mauvaise configuration | Oui | Partiel | HSTS laissé à Vercel et réglages du projet Supabase : **À exécuter** |
+| A02 Mauvaise configuration | Oui | Partiel | HSTS envoyé par Vercel (constaté en production) ; réglages du projet Supabase : **À exécuter** |
 | A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ni de `npm audit` en CI |
 | A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; jeton réel du projet à constater en production **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
@@ -139,9 +139,10 @@ tierce bloqués).
 
 **Ce qui reste**
 
-- **À exécuter** : `Strict-Transport-Security` n'est pas envoyé par l'application ; Vercel
-  l'ajoute sur ses domaines. Le constater sur la preview (`curl -I`), et l'ajouter dans
-  `next.config.ts` si un domaine personnalisé est branché.
+- **Constaté** le 16 décembre 2026 en production (`curl -I https://constell-advance.vercel.app/`) :
+  `Strict-Transport-Security` n'est pas envoyé par l'application, mais Vercel l'ajoute
+  (`max-age=63072000; includeSubDomains; preload`). Hors de Vercel, il faudra l'ajouter dans
+  `next.config.ts` ([deploiement.md §9](deploiement.md#9-héberger-ailleurs-que-sur-vercel)).
 - **À exécuter** : relire les réglages du projet Supabase, que le dépôt ne contient pas :
   confirmation de l'email obligatoire, longueur minimale du mot de passe, liste des URL de
   redirection autorisées (utilisée par `signUp` et `/auth/callback`), durée de vie des JWT.
