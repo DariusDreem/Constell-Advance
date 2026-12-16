@@ -143,7 +143,7 @@ describe("OpenAPI document", () => {
     expect(paths["/domains/{id}"].put.responses).not.toHaveProperty("409");
   });
 
-  it("asks sky:read at the root and sky:write on every write", () => {
+  it("asks sky:read at the root and sky:write on every write to the sky", () => {
     const root = doc.security as unknown as Record<string, string[]>[];
     const scopeOf = (op: Node) => {
       const security = ((op.security as Record<string, string[]>[] | undefined) ?? root);
@@ -157,7 +157,9 @@ describe("OpenAPI document", () => {
     for (const [apiPath, item] of Object.entries(doc.paths)) {
       for (const [method, op] of Object.entries(item as Node)) {
         if (apiPath === "/auth/token" || apiPath === "/openapi.json") continue;
-        const expected = method === "get" ? ["sky:read"] : ["sky:write"];
+        // Closing one's own session changes nothing in the sky: any session may do it.
+        const reads = method === "get" || apiPath === "/auth/logout";
+        const expected = reads ? ["sky:read"] : ["sky:write"];
         expect(scopeOf(op as Node), `${method} ${apiPath}`).toEqual(expected);
       }
     }

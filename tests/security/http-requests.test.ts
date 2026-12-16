@@ -72,7 +72,11 @@ vi.mock("@/lib/supabase/server", () => ({
       },
       refreshSession: async ({ refresh_token }: { refresh_token: string }) => {
         const session = [...auth.tokens.values()].find((s) => s.refreshToken === refresh_token);
-        return session ? issue(session) : { data: { session: null }, error: { code: "invalid_grant", status: 400 } };
+        // A session closed by POST /auth/logout gives no new token.
+        const closed = db.signOuts.some(({ token }) => token !== null && auth.tokens.get(token) === session);
+        return session && !closed
+          ? issue(session)
+          : { data: { session: null }, error: { code: "invalid_grant", status: 400 } };
       },
       signOut: async () => ({ error: null }),
     },
@@ -114,6 +118,7 @@ const ROUTES: [RegExp, RouteModule][] = [
   [/^\/stars$/, await import("../../app/api/v1/stars/route")],
   [/^\/stars\/([^/]+)$/, await import("../../app/api/v1/stars/[id]/route")],
   [/^\/auth\/token$/, await import("../../app/api/v1/auth/token/route")],
+  [/^\/auth\/logout$/, await import("../../app/api/v1/auth/logout/route")],
   [/^\/openapi\.json$/, await import("../../app/api/v1/openapi.json/route")],
 ] as unknown as [RegExp, RouteModule][];
 

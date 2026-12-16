@@ -60,7 +60,7 @@ document s'y réfère au lieu de le répéter.
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
 | A07 Authentification | Oui | Partiel | Cookies de session lisibles en JavaScript ; pas de MFA ; politique de mot de passe Supabase **À exécuter** |
 | A08 Intégrité | Oui | Couvert | Épinglage des actions par SHA (voir A03) |
-| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions non journalisées |
+| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions du site non journalisées |
 | A10 Conditions exceptionnelles | Oui | Partiel | Erreurs 500 absentes du journal de sécurité ; la page 404 par défaut est remplacée (lot 9) |
 
 Aucun risque n'est sans objet : Constellation est une application multi-utilisateur exposée sur
@@ -110,8 +110,10 @@ jeton, avec un scope insuffisant, sur l'objet d'un autre), `tests/security/owner
   est journalisé). Les routes `/api/v1/*` ne le sont pas (voir A06).
 - **Limite connue** : à la déconnexion, `signOut()` révoque les jetons de rafraîchissement de
   toutes les sessions (portée `global` par défaut), mais un JWT d'accès déjà émis reste valable
-  jusqu'à son expiration. La durée de vie des JWT est un réglage du projet Supabase :
-  **À exécuter** (la relever dans le tableau de bord ; une heure par défaut).
+  jusqu'à son expiration. Le serveur refuse tout JWT émis pour plus d'une heure
+  (`lib/supabase/jwt.ts`), quel que soit le réglage du projet Supabase ; ce réglage reste
+  **À vérifier** (une heure par défaut, au-dessus tous les jetons seraient refusés). Un client
+  de l'API ferme sa session par `POST /api/v1/auth/logout` (portée `local`).
 
 ## A02 : Mauvaise configuration de sécurité (Security Misconfiguration)
 
@@ -349,8 +351,8 @@ reçues du client.
   *log drain* Vercel vers un outil d'alerte, ou une alerte Vercel sur le volume de `warn`.
 - **Recommandation** : fixer la durée de conservation (la CNIL recommande de six mois à un an
   pour des journaux de sécurité) et vérifier celle qu'offre le plan Vercel.
-- **Recommandation** : la déconnexion n'est pas journalisée ; ajouter un événement
-  `auth.logout` dans `signOut()`.
+- **Recommandation** : la fermeture de session par l'API (`POST /api/v1/auth/logout`) écrit
+  l'événement `auth.logout` ; la déconnexion du site (`signOut()`) ne l'écrit pas encore.
 - **À exécuter** : constater les événements `auth.*` et `csp.violation` dans les journaux de la
   preview avec un vrai compte (déjà listé dans [securite-api.md §10](securite-api.md#10-vérifications)).
 

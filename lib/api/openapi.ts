@@ -385,6 +385,20 @@ export function buildOpenApiDocument() {
           },
         }),
       },
+      "/auth/logout": {
+        post: operation({
+          operationId: "logout",
+          tag: "Authentification",
+          summary: "Fermer la session du jeton",
+          description:
+            "Ferme la session à laquelle appartient le jeton (ou le cookie du site) : son jeton de " +
+            "rafraîchissement ne donne plus de nouveau jeton. Les autres sessions de l'utilisateur " +
+            "restent ouvertes. Le jeton d'accès, lui, reste valable jusqu'à son expiration " +
+            "(une heure au plus) : un JWT se vérifie par sa signature, sans consulter les sessions. " +
+            "Tout jeton peut fermer sa propre session, quel que soit son scope.",
+          responses: { 204: ok("Session fermée."), ...errors([401, 403, 500, 503]) },
+        }),
+      },
       "/openapi.json": {
         get: operation({
           operationId: "getOpenApiDocument",
