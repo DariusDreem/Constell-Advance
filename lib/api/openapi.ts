@@ -242,7 +242,7 @@ export function buildOpenApiDocument() {
     openapi: "3.1.0",
     info: {
       title: "Constellation API",
-      version: "1.0.0",
+      version: "1.1.0",
       description: DESCRIPTION,
     },
     servers: [{ url: API_BASE, description: "Ce serveur" }],

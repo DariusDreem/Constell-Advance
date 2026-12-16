@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Constellation API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "API REST de **Constellation**, un suivi de progression en forme de constellation :\ndes **centres**, des **domaines** autour d'eux et des **paliers** (étoiles) qui se débloquent\nquand leurs prérequis sont atteints.\n\nChaque utilisateur ne voit et ne modifie que son propre ciel (row level security de Supabase).\n\n## Authentification\n\n- **Jeton** (applis, scripts) : `POST /api/v1/auth/token` avec un email et un mot de passe,\n  puis `Authorization: Bearer <access_token>` sur chaque requête. Le bouton *Authorize*\n  de cette page le fait pour toi.\n- **Cookie du site** : connecté sur le site, la session est envoyée automatiquement ;\n  les écritures ne sont acceptées que depuis le site lui-même.\n\n## Scopes\n\nLe paramètre `scope` de `POST /api/v1/auth/token` limite ce que le jeton peut faire :\n\n- `sky:read` : lire son ciel (toutes les opérations `GET`) ;\n- `sky:write` : créer, modifier et supprimer ; donne aussi `sky:read`.\n\nSans `scope`, le jeton reçoit les deux, comme la session du site. Une opération dont le jeton\nn'a pas le scope répond **403** `insufficient_scope`. La base de données vérifie le même scope :\nun jeton `sky:read` ne peut pas écrire, même en appelant Supabase directement.\n\n## Erreurs\n\nToutes les erreurs suivent le format *problem details* (RFC 9457) : `status`, `detail`\n(message en français), `code` (stable, pour les programmes) et `errors` pour la validation.\nLa règle métier principale renvoie **409** : un palier ne peut pas être marqué atteint\n(`achievedAt`) tant que tous ses prérequis ne le sont pas."
   },
   "servers": [
