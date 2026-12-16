@@ -22,7 +22,7 @@ Documents liés : [déploiement](deploiement.md), [CI/CD](ci-cd.md),
 ## 1. Vue d'ensemble
 
 ```mermaid
-flowchart LR
+flowchart TB
   visiteur["Visiteur<br/>navigateur"]
   client["Appli ou script<br/>client de l'API"]
   subgraph vercel["Vercel"]
