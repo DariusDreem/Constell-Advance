@@ -659,6 +659,11 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 400);
+
+      // Assert: the centre follows the pointer, there is a move to undo.
+      expect(hubCentre("Vie pro").x).toBeGreaterThan(pro.x);
+
+      // Act
       fireEvent.pointerCancel(hubHandle("Vie pro"), { pointerId: MOUSE });
 
       // Assert
