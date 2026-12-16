@@ -106,7 +106,12 @@ export function installSvgSize(): void {
   }
 }
 
-/** Pointer capture (used to drag a centre of the sky): jsdom lacks it, it has no effect here. */
+/**
+ * Pointer capture (used to drag a centre of the sky): jsdom before 31.1 lacks
+ * it, it has no effect here. jsdom 31.1 and later keep their own, which models
+ * one mouse (pointer id 1) whose buttons are never pressed: capture is never
+ * set, and any other pointer id throws NotFoundError.
+ */
 export function installPointerCapture(): void {
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};

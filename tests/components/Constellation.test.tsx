@@ -498,11 +498,16 @@ describe("Constellation", () => {
   });
 
   describe("déplacement des centres", () => {
+    // The mouse's pointer id, in browsers as in jsdom. From 31.1, jsdom models
+    // that one mouse and, as the specification requires, setPointerCapture()
+    // throws NotFoundError for any other id: a pointer that is not active.
+    const MOUSE = 1;
+
     function startDrag(name: string, button = 0) {
-      fireEvent.pointerDown(hubHandle(name), { button, pointerId: 7, clientX: 300, clientY: 300 });
+      fireEvent.pointerDown(hubHandle(name), { button, pointerId: MOUSE, clientX: 300, clientY: 300 });
     }
     const moveTo = (name: string, clientX: number, clientY = 300) =>
-      fireEvent.pointerMove(hubHandle(name), { pointerId: 7, clientX, clientY });
+      fireEvent.pointerMove(hubHandle(name), { pointerId: MOUSE, clientX, clientY });
 
     it("indique qu'un centre se déplace aux flèches ou en le glissant", () => {
       // Act
@@ -590,7 +595,7 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 360);
-      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: 7 });
+      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: MOUSE });
       fireEvent.click(hubHandle("Vie pro")); // the browser's click at the end of the drag
 
       // Assert
@@ -633,7 +638,7 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 302);
-      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: 7 });
+      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: MOUSE });
       fireEvent.click(hubHandle("Vie pro"));
 
       // Assert
@@ -650,7 +655,7 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 400);
-      fireEvent.pointerCancel(hubHandle("Vie pro"), { pointerId: 7 });
+      fireEvent.pointerCancel(hubHandle("Vie pro"), { pointerId: MOUSE });
 
       // Assert
       expect(hubCentre("Vie pro")).toEqual(pro);
@@ -684,7 +689,7 @@ describe("Constellation", () => {
       // Act
       startDrag("Vie pro");
       moveTo("Vie pro", 400);
-      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: 7 });
+      fireEvent.pointerUp(hubHandle("Vie pro"), { pointerId: MOUSE });
 
       // Assert
       expect(hubCentre("Vie pro")).toEqual(pro);
