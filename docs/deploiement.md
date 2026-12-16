@@ -1,0 +1,202 @@
+# Manuel de déploiement
+
+Ce manuel explique comment mettre Constellation en ligne, de zéro ou sur le projet existant :
+préparer la base Supabase, régler l'authentification, créer le projet Vercel, déployer, vérifier
+et revenir en arrière.
+
+La production tourne sur **Vercel** (https://constell-advance.vercel.app) avec un projet
+**Supabase** (comptes et base PostgreSQL). Les réglages de ces deux services ne sont pas dans le
+dépôt : ceux du projet réel qui n'ont pas encore été relevés sont marqués **À relever**
+([section 8](#8-réglages-à-relever)).
+
+Documents liés : [architecture](architecture.md), [CI/CD](ci-cd.md),
+[mise à jour](mise-a-jour.md).
+
+## Sommaire
+
+- [1. Prérequis](#1-prérequis)
+- [2. Préparer la base Supabase](#2-préparer-la-base-supabase)
+- [3. Régler l'authentification Supabase](#3-régler-lauthentification-supabase)
+- [4. Créer le projet Vercel](#4-créer-le-projet-vercel)
+- [5. Déployer](#5-déployer)
+- [6. Vérifier après un déploiement](#6-vérifier-après-un-déploiement)
+- [7. Revenir en arrière](#7-revenir-en-arrière)
+- [8. Réglages à relever](#8-réglages-à-relever)
+- [9. Héberger ailleurs que sur Vercel](#9-héberger-ailleurs-que-sur-vercel)
+
+## 1. Prérequis
+
+| Besoin | Pourquoi |
+| ------ | -------- |
+| Node.js 20.9 ou plus récent ; la CI utilise Node 22 | Version minimale de Next.js 16 (`engines` de `next`) |
+| Un compte GitHub avec accès au dépôt | Vercel déploie depuis le dépôt |
+| Un compte Vercel | Hébergement du site |
+| Un compte Supabase | Comptes utilisateurs et base de données |
+
+Le site n'a besoin que de **deux variables d'environnement**, toutes deux publiques
+(`.env.example`) :
+
+| Variable | Valeur | Où la trouver |
+| -------- | ------ | ------------- |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL du projet, `https://<projet>.supabase.co` | Supabase, *Project Settings → API* |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clé publiable du projet | Supabase, *Project Settings → API* |
+
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` est lue à la place de la clé publiable si celle-ci manque
+(`lib/supabase/env.ts`). La clé `service_role` n'est **jamais** utilisée : ne la mettez dans aucune
+variable.
+
+Sans ces deux variables, le site démarre en **mode démonstration** : il fonctionne sans rien
+enregistrer, et l'API répond 503 ([architecture.md §5](architecture.md#5-mode-démonstration)).
+
+## 2. Préparer la base Supabase
+
+1. Créer un projet sur https://supabase.com.
+2. Ouvrir **SQL Editor** et exécuter les migrations **dans l'ordre**, une seule fois chacune :
+
+   | Ordre | Fichier | Sans elle |
+   | ----- | ------- | --------- |
+   | 1 | [`0001_init.sql`](../supabase/migrations/0001_init.sql) | Rien ne s'enregistre |
+   | 2 | [`0002_hubs.sql`](../supabase/migrations/0002_hubs.sql) | Pas de centres ; leur création par l'API répond 503 |
+   | 3 | [`0003_hub_positions.sql`](../supabase/migrations/0003_hub_positions.sql) | Les centres ne gardent pas leur place |
+   | 4 | [`0004_token_scopes.sql`](../supabase/migrations/0004_token_scopes.sql) | Un jeton limité à la lecture ne peut pas être émis (503) |
+
+3. Vérifier dans **Table Editor** que les tables `domains`, `stars`, `star_prerequisites`,
+   `hubs`, `sky_settings` et `token_scopes` existent, chacune avec **RLS enabled**.
+
+Chaque migration commence par un commentaire qui dit après laquelle l'exécuter, par exemple
+`0004_token_scopes.sql` :
+
+```sql
+-- Run this once in the Supabase SQL editor, after 0003_hub_positions.sql.
+```
+
+Le dépôt ne tient pas de registre des migrations déjà passées sur un projet : notez la date de
+chaque exécution (voir [mise-a-jour.md §4](mise-a-jour.md#4-faire-évoluer-la-base-de-données)).
+
+## 3. Régler l'authentification Supabase
+
+Dans **Authentication** :
+
+| Réglage | Valeur attendue | Pourquoi |
+| ------- | --------------- | -------- |
+| *URL Configuration → Site URL* | L'adresse de production | Adresse par défaut des emails de Supabase |
+| *URL Configuration → Redirect URLs* | `https://<domaine>/auth/callback`, `http://localhost:3000/auth/callback`, et l'adresse des previews si on veut s'inscrire depuis une preview | L'inscription demande à Supabase de revenir sur `<origine>/auth/callback` (`lib/actions/auth.ts`), qui ouvre la session (`app/auth/callback/route.ts`) |
+| Confirmation de l'email | Activée | Le site attend ce cas : « Ton email n'est pas encore confirmé… » |
+| *JWT Keys* : clé de signature | Clé asymétrique **ECC (P-256)** en service | Le serveur n'accepte que l'algorithme `ES256` (`lib/supabase/jwt.ts`) |
+| *Access token expiry* | **3 600 secondes au plus** | Le serveur refuse un jeton émis pour plus d'une heure (`MAX_TOKEN_LIFETIME`) |
+| Longueur minimale du mot de passe | 8 caractères au moins | Même règle que le site et l'API (`passwordSchema`) |
+
+> **Attention** : avec une clé de signature HS256 ou une durée de jeton supérieure à une heure,
+> **tous** les jetons sont refusés. Le site se comporte alors comme si personne n'était connecté,
+> et l'API répond 401.
+
+Le serveur lit les clés publiques à l'adresse
+`https://<projet>.supabase.co/auth/v1/.well-known/jwks.json`. Si elle ne répond pas, l'API
+répond 503 plutôt que d'accepter un jeton sans le vérifier.
+
+## 4. Créer le projet Vercel
+
+1. Sur Vercel, **Add New → Project**, puis importer le dépôt GitHub. Vercel reconnaît Next.js et
+   utilise `npm run build`.
+2. Dans **Settings → Environment Variables**, ajouter les deux variables de la
+   [section 1](#1-prérequis) pour **Production** et pour **Preview**.
+3. Vérifier que la branche de production est `main` (**Settings → Git**).
+4. Garder la protection des previews (**Settings → Deployment Protection**) : une preview n'est
+   alors ouverte qu'aux membres de l'équipe Vercel.
+
+Les variables `NEXT_PUBLIC_*` sont **figées au moment du build** : Next.js les recopie dans le
+code compilé. Après en avoir changé une, il faut **redéployer** (**Deployments → … → Redeploy**)
+pour qu'elle soit prise en compte.
+
+## 5. Déployer
+
+Le déploiement suit le dépôt ; personne ne déploie à la main :
+
+```mermaid
+flowchart LR
+  pr["Pull request"] -->|"chaque push"| preview["Preview Vercel<br/>adresse propre à la PR"]
+  pr -->|"chaque push"| ci["CI GitHub<br/>lint, types, tests, e2e"]
+  ci --> merge{"Fusion dans main<br/>contrôles obligatoires verts"}
+  preview --> merge
+  merge -->|"push sur main"| prod["Production<br/>constell-advance.vercel.app"]
+```
+
+- Chaque push sur une pull request crée une **preview** ; son statut « Vercel » apparaît dans la PR.
+- La fusion dans `main` crée le **déploiement de production**. Constaté le 16 décembre 2026 : le
+  commit de fusion de la PR #22 (`cf92fdd`) porte le statut « Vercel : Deployment has completed »,
+  et la route qu'elle ajoute (`POST /api/v1/auth/logout`) répond en production.
+- Une fusion n'est possible que si les contrôles « Lint, types et tests » et « Vercel » sont verts
+  ([ci-cd.md §4](ci-cd.md#4-règles-qui-protègent-main)).
+
+Si une migration accompagne la version, l'exécuter dans Supabase **avant** de fusionner : le code
+qui en a besoin répond 503 tant qu'elle manque.
+
+## 6. Vérifier après un déploiement
+
+| Vérification | Commande ou geste | Attendu | Résultat |
+| ------------ | ----------------- | ------- | -------- |
+| La page d'accueil répond, avec ses en-têtes de sécurité | `curl -I https://constell-advance.vercel.app/` | `200` ; `content-security-policy` avec un `nonce-…` ; `strict-transport-security` ; `x-frame-options: DENY` ; `x-content-type-options: nosniff` | Constaté le 2026-12-16 |
+| Le nonce change à chaque requête et correspond à celui des scripts | Deux `curl` de `/`, comparer le `nonce-…` de l'en-tête et l'attribut `nonce="…"` des scripts | Un nonce différent par réponse ; le même dans l'en-tête et la page | Constaté le 2026-12-16 |
+| L'API refuse sans jeton | `curl -X POST https://constell-advance.vercel.app/api/v1/auth/logout` | `401` | Constaté le 2026-12-16 |
+| La documentation de l'API est en ligne | Ouvrir `/api/docs` | `200`, Swagger UI | Constaté le 2026-12-16 |
+| Le contrat publié est celui du dépôt | `curl https://constell-advance.vercel.app/api/v1/openapi.json` | Contient les chemins de `docs/openapi.json` | Constaté le 2026-12-16 (`/auth/logout` présent) |
+| Un compte se connecte | Se connecter sur le site | Le ciel du compte, pas celui de démonstration | **À exécuter** |
+| Les événements de sécurité arrivent au journal | Vercel, **Logs**, filtre `security` | Des lignes JSON `auth.*`, `api.*` | **À exécuter** |
+
+Le 2026-12-16, la réponse de `/` en production portait
+`strict-transport-security: max-age=63072000; includeSubDomains; preload`, ajouté par Vercel.
+
+Les refus de l'API (sans jeton, mauvais scope, objet d'un autre) se rejouent avec les requêtes
+de [`http/`](../http/README.md) ; les parcours avec un compte sont dans le
+[cahier de recettes](cahier-de-recettes.md).
+
+## 7. Revenir en arrière
+
+| Situation | Que faire |
+| --------- | --------- |
+| La dernière version de production pose problème | Vercel, **Deployments** : choisir le déploiement précédent, **Instant Rollback** (ou **Promote to Production**). Le site revient en quelques secondes, sans build. |
+| Le défaut doit sortir du code | `git revert <commit>` sur une branche, puis pull request : `main` n'accepte rien d'autre. La fusion redéploie. |
+| Une variable d'environnement était fausse | La corriger dans Vercel, puis **Redeploy** (elle est figée au build). |
+| Une migration pose problème | Il n'y a pas de migration « retour » : écrire une migration corrective, la relire, l'exécuter. Avant un retour arrière du code, vérifier que l'ancienne version fonctionne avec la base telle qu'elle est. |
+
+Le retour arrière du code doit ensuite suivre le [plan de correction](plan-de-correction.md) :
+test qui reproduit le défaut, correction, non-régression.
+
+## 8. Réglages à relever
+
+Ces réglages vivent dans les tableaux de bord et non dans le dépôt. Les relever et les reporter
+ici, avec la date, permet de reconstruire la production à l'identique.
+
+| Service | Réglage | Valeur du projet |
+| ------- | ------- | ---------------- |
+| Vercel | Branche de production | **À relever** (constaté : `main` déploie en production) |
+| Vercel | Variables définies pour Production et pour Preview | **À relever** |
+| Vercel | Protection des previews (*Deployment Protection*) | **À relever** (constaté : previews protégées par l'authentification Vercel) |
+| Vercel | Région des fonctions, version de Node.js | **À relever** |
+| Vercel | Domaines du projet | **À relever** (adresse de production connue : `constell-advance.vercel.app`) |
+| Supabase | *Site URL* et *Redirect URLs* | **À relever** |
+| Supabase | Confirmation de l'email | **À relever** |
+| Supabase | Clé de signature des JWT | ECC P-256, relevé par le propriétaire le 2026-12-11 |
+| Supabase | *Access token expiry* | **À relever** (3 600 s au plus exigé) |
+| Supabase | Politique de mot de passe | **À relever** |
+| Supabase | Migrations exécutées et dates | **À relever** |
+| Supabase | Offre, sauvegardes | **À relever** |
+
+## 9. Héberger ailleurs que sur Vercel
+
+Next.js tourne sur tout serveur Node.js qui accepte `npm run build` puis `npm run start` ; c'est
+le mode qui prend en charge toutes ses fonctionnalités, dont `proxy.ts`.
+
+```bash
+npm ci
+npm run build
+npm run start -- --port 3000
+```
+
+Les variables de la [section 1](#1-prérequis) doivent exister **avant** `npm run build`. Il faut
+alors fournir soi-même ce que Vercel apporte :
+
+- HTTPS, par un proxy inverse, et l'en-tête `Strict-Transport-Security`, que l'application
+  n'envoie pas ([owasp-top-10.md, A02](owasp-top-10.md#a02--mauvaise-configuration-de-sécurité-security-misconfiguration)) ;
+- l'en-tête `X-Forwarded-For`, d'où le journal tire l'adresse du client (`lib/security/log.ts`) ;
+- la conservation des journaux du serveur.
