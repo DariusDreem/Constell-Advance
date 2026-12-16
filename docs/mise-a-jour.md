@@ -186,9 +186,21 @@ chemins de `lib/api/openapi.ts`) et vérifié en CI.
 ## 6. Publier une version
 
 Le projet suit [SemVer](https://semver.org/lang/fr/) et
-[Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La version publiée est portée par
-l'étiquette git et le CHANGELOG : la dernière est **v1.0.0** (9 décembre 2026, release GitHub).
-Le champ `version` de `package.json` (0.1.0) n'est pas utilisé.
+[Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Une version publiée apparaît à quatre
+endroits, qui doivent concorder :
+
+| Où | Exemple pour 1.1.0 |
+| -- | ------------------ |
+| Étiquette git et release GitHub | `v1.1.0` |
+| Section du CHANGELOG | `## [1.1.0] - 2026-12-16` |
+| `package.json` (et `package-lock.json`) | `"version": "1.1.0"` |
+| Version du contrat de l'API | `info.version` dans `lib/api/openapi.ts`, recopiée dans `docs/openapi.json` |
+
+`tests/release.test.ts` vérifie que les trois derniers annoncent la même version. La version du
+contrat suit celle du site ; l'URI `/api/v1` ne change, elle, qu'en cas de rupture
+([section 5](#5-faire-évoluer-lapi)).
+
+Versions publiées : v1.0.0 (9 décembre 2026), v1.1.0 (16 décembre 2026).
 
 | Changement depuis la dernière version | Nouvelle version |
 | ------------------------------------- | ---------------- |
@@ -199,14 +211,22 @@ Le champ `version` de `package.json` (0.1.0) n'est pas utilisé.
 1. Sur une branche `chore/release-x.y.z`, renommer `## [Non publié]` en `## [x.y.z] - AAAA-MM-JJ`,
    ouvrir une nouvelle section `## [Non publié]` vide au-dessus, et mettre à jour les liens de
    comparaison en bas du fichier.
-2. Pull request, CI verte, fusion.
-3. Étiqueter le commit de fusion et publier la release :
+2. Porter le numéro dans `package.json` et dans le contrat :
+
+   ```bash
+   npm version x.y.z --no-git-tag-version   # package.json et package-lock.json
+   # puis info.version dans lib/api/openapi.ts, et :
+   npm run openapi:update
+   ```
+
+3. Pull request, CI verte, fusion.
+4. Étiqueter le commit de fusion et publier la release, avec la section du CHANGELOG pour texte :
 
    ```bash
    git switch main && git pull
    git tag vx.y.z
    git push origin vx.y.z
-   gh release create vx.y.z --title "vx.y.z" --notes "<section du CHANGELOG>"
+   gh release create vx.y.z --title "vx.y.z" --notes-file notes.md
    ```
 
 ## 7. Calendrier de maintenance
