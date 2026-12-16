@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ## [Non publié]
 
+## [1.1.0] - 2026-12-16
+
 ### Ajouté
 
 - Tests des règles métier de `lib/services` (paliers, domaines, centres, session, écritures, erreurs) avec une base Supabase simulée en mémoire ; seuil de couverture des lignes relevé de 40 à 48 %.
@@ -29,6 +31,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ### Modifié
 
+- Version 1.1.0 portée partout : `package.json`, version du contrat OpenAPI (`info.version`), étiquette `v1.1.0` ; `docs/mise-a-jour.md` décrit la publication d'une version avec `npm version`, et `tests/release.test.ts` vérifie que `package.json`, le contrat et le CHANGELOG annoncent la même version.
 - `docs/grille-rgaa.md` après la correction des défauts D1 à D5 : 61 critères conformes, aucun non conforme, 41 non applicables, 4 à exécuter ; `docs/owasp-top-10.md` renvoie au plan de correction pour le suivi de ses corrections.
 - Durée de vie des jetons imposée par le serveur : `iat` est exigé, ne peut pas être plus d'une minute dans le futur, et un jeton émis pour plus d'une heure (`exp - iat`) est refusé, quel que soit le réglage du projet Supabase.
 - Toutes les pages sont rendues à chaque requête (et non plus servies depuis une coquille statique), pour que leurs scripts portent le nonce de la Content-Security-Policy.
@@ -66,5 +69,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 - Placement des étoiles et chevauchement des liens entre paliers (#1).
 
-[Non publié]: https://github.com/DariusDreem/constell-advance/compare/v1.0.0...HEAD
+[Non publié]: https://github.com/DariusDreem/constell-advance/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/DariusDreem/constell-advance/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/DariusDreem/constell-advance/releases/tag/v1.0.0
