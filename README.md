@@ -438,8 +438,8 @@ Content-Security-Policy et journal des événements de sécurité. En bref :
 - `lib/security/` : la Content-Security-Policy (`csp.ts`), le journal des événements de sécurité
   (`log.ts`) et les scopes de l'API (`scopes.ts`) ; `app/api/csp-report/` reçoit les violations
   signalées par les navigateurs.
-- `lib/supabase/` : les clients Supabase (`server.ts`), leur configuration (`env.ts`) et la
-  vérification des jetons (`jwt.ts`).
+- `lib/supabase/` : les clients Supabase (`server.ts`), leur configuration (`env.ts`), les
+  attributs des cookies de session (`cookies.ts`) et la vérification des jetons (`jwt.ts`).
 - `http/` : les requêtes de refus à lancer à la main avec VS Code et REST Client (sans jeton,
   mauvais rôle, objet d'un autre) ; voir [http/README.md](http/README.md).
 - `components/motion/` : la préférence « réduire les animations » du visiteur
