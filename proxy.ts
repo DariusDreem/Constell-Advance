@@ -7,6 +7,7 @@ import {
   pagePolicy,
   REPORTING_ENDPOINTS,
 } from "@/lib/security/csp";
+import { sessionCookieOptions } from "@/lib/supabase/cookies";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { tokenIssuer, verifyAccessToken } from "@/lib/supabase/jwt";
 
@@ -36,6 +37,7 @@ export async function proxy(request: NextRequest) {
   const env = getSupabaseEnv();
   if (env && pathname !== CSP_REPORT_PATH) {
     const supabase = createServerClient(env.url, env.key, {
+      cookieOptions: sessionCookieOptions(),
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(list, headers) {
