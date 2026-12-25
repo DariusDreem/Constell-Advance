@@ -55,10 +55,10 @@ document s'y réfère au lieu de le répéter.
 | A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes **À exécuter** (E2E-C08) |
 | A02 Mauvaise configuration | Oui | Partiel | HSTS envoyé par Vercel (constaté en production) ; réglages du projet Supabase : **À exécuter** |
 | A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ni de `npm audit` en CI |
-| A04 Cryptographie | Oui | Partiel | Cookies de session sans attribut `Secure` explicite ; jeton réel du projet à constater en production **À exécuter** |
+| A04 Cryptographie | Oui | Partiel | Jeton réel du projet à constater en production **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
-| A07 Authentification | Oui | Partiel | Cookies de session lisibles en JavaScript ; pas de MFA ; politique de mot de passe Supabase **À exécuter** |
+| A07 Authentification | Oui | Partiel | Pas de MFA ; connexion et déconnexion en production avec les cookies `HttpOnly` (REC-21) et politique de mot de passe Supabase **À exécuter** |
 | A08 Intégrité | Oui | Couvert | Épinglage des actions par SHA (voir A03) |
 | A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions du site non journalisées |
 | A10 Conditions exceptionnelles | Oui | Partiel | Erreurs 500 absentes du journal de sécurité ; la page 404 par défaut est remplacée (lot 9) |
@@ -200,20 +200,23 @@ contrôle est obligatoire pour fusionner dans `main` ;
 | HTTPS de bout en bout (Vercel, Supabase) | hébergement |
 | Mots de passe jamais stockés ni journalisés par le site : Supabase Auth les hache avec bcrypt (coût 10, sel aléatoire) ; Argon2id écarté, car il demanderait la clé `service_role` dans le serveur | `lib/actions/auth.ts`, `lib/security/log.ts`, [securite-api.md §2](securite-api.md#mots-de-passe) |
 | JWT signés par Supabase avec une clé ECC P-256 et vérifiés à chaque requête : algorithme `ES256` imposé, signature (JWKS du projet), `iss`, `aud`, `exp` | `lib/supabase/jwt.ts`, [securite-api.md §2](securite-api.md#2-jetons-et-jwt) |
+| Cookies de session envoyés en HTTPS seulement (`Secure`) en production | `lib/supabase/cookies.ts` |
 | Nonce de 128 bits tiré par `crypto.getRandomValues`, nouveau à chaque requête | `lib/security/csp.ts` |
 | Journal sans mot de passe, jeton, email ni query string | `lib/security/log.ts` |
 
 **Tests** : `tests/security/csp.test.ts` (nonce de 16 octets, différent à chaque appel),
 `tests/security/jwt.test.ts` (jetons signés avec un autre algorithme, une autre clé, un autre
-`iss` ou `aud`, expirés : tous refusés), `tests/security/log.test.ts`, `tests/api.test.ts`
+`iss` ou `aud`, expirés : tous refusés), `tests/security/session-cookies.test.ts` (`Secure` en
+production, absent en développement), `tests/security/log.test.ts`, `tests/api.test.ts`
 (« logs the tokens issued, with the user but without the secrets »).
 
 **Ce qui reste**
 
-- **Recommandation** : les cookies de session posés par `@supabase/ssr` n'ont pas d'attribut
-  `Secure` explicite (le paquet ne pose que `path`, `sameSite: lax`, `httpOnly: false` et
-  `maxAge` de 400 jours). Les passer en `secure: true` en production via `cookieOptions` de
-  `createServerClient` (voir aussi A07).
+- **Corrigé le 2026-12-25** (P-01, voir aussi A07) : les cookies de session posés par
+  `@supabase/ssr` n'avaient pas d'attribut `Secure` explicite (le paquet ne pose que `path`,
+  `sameSite: lax`, `httpOnly: false` et `maxAge` de 400 jours). Ils sont en `secure: true` en
+  production, via `cookieOptions` de `createServerClient`. En développement, `secure` reste à
+  `false` : certains navigateurs refusent un tel cookie sur `http://localhost`.
 - **Relevé le 2026-12-11** : le projet signe ses JWT avec une clé asymétrique ECC P-256 ; le
   serveur n'accepte donc que `ES256` et vérifie localement avec la clé publique.
 - **Constaté le 2026-12-11 en production** : un jeton `HS256` ou d'une clé inconnue est refusé
@@ -286,21 +289,25 @@ refused business rule into a 409 »).
 | Tentatives trop nombreuses limitées par Supabase et journalisées (`auth.token.rate_limited`) | `app/api/v1/auth/token/route.ts` |
 | Retour du lien de confirmation sans paramètre de redirection : pas de redirection ouverte | `app/auth/callback/route.ts` |
 | JWT vérifié à chaque requête, session rafraîchie par le proxy | `proxy.ts`, `lib/supabase/server.ts` |
+| Cookies de session illisibles par JavaScript (`HttpOnly`) : un XSS ne peut pas voler le jeton de rafraîchissement | `lib/supabase/cookies.ts`, utilisé par `lib/supabase/server.ts` et `proxy.ts` |
 | Échecs et succès de connexion journalisés, sans email | `lib/security/log.ts` |
 
-**Tests** : `tests/actions/auth.test.ts`, `tests/api.test.ts` (« token endpoint », « logs the
-attempts refused for being too many »), `tests/validation.test.ts`, `e2e/parcours.spec.ts`
-(consigne du mot de passe).
+**Tests** : `tests/actions/auth.test.ts`, `tests/security/session-cookies.test.ts` (attributs
+`Set-Cookie` à la connexion, à l'inscription, au rafraîchissement et à la déconnexion),
+`tests/api.test.ts` (« token endpoint », « logs the attempts refused for being too many »),
+`tests/validation.test.ts`, `e2e/parcours.spec.ts` (consigne du mot de passe).
 
 **Ce qui reste**
 
-- **Recommandation, planifiée** (P-01 du [plan de correction](plan-de-correction.md#4-corrections-planifiées)) :
-  les cookies de session sont lisibles par JavaScript
+- **Corrigé le 2026-12-25** (P-01 du [plan de correction](plan-de-correction.md#4-corrections-planifiées)) :
+  les cookies de session étaient lisibles par JavaScript
   (`httpOnly: false`, réglage par défaut de `@supabase/ssr`, prévu pour le client navigateur).
   Le site n'utilise jamais de client Supabase dans le navigateur : toutes les lectures passent
-  par le serveur. Les cookies peuvent donc passer en `httpOnly: true` (et `secure: true`) ; un
-  XSS ne pourrait plus voler le jeton de rafraîchissement. La CSP rend ce vol déjà difficile,
+  par le serveur. Les cookies sont donc en `httpOnly: true` (et `secure: true` en production) :
+  un XSS ne peut plus voler le jeton de rafraîchissement. La CSP rendait ce vol déjà difficile,
   mais les deux barrières sont indépendantes.
+- **À exécuter** : se connecter puis se déconnecter en production avec ces cookies (REC-21 du
+  [cahier de recettes](cahier-de-recettes.md)).
 - **Recommandation** : pas d'authentification multifacteur. Supabase propose TOTP ; à envisager
   si des données plus sensibles sont stockées un jour.
 - **À exécuter** : relever dans Supabase la politique de mot de passe (longueur, caractères
@@ -402,7 +409,7 @@ Ces points ont été relevés au lot 8, qui ne faisait que documenter. Leur suiv
 
 | Priorité | Correction | Risque | Suivi |
 | -------- | ---------- | ------ | ----- |
-| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 | Planifiée (P-01) |
+| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 | Corrigée le 2026-12-25 (P-01) ; connexion et déconnexion en production **À exécuter** (REC-21) |
 | Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 | Planifiée (P-02) |
 | Moyenne | Alerte sur les événements `warn` du journal (log drain ou alerte Vercel) ; événement `auth.logout` | A09 | Planifiée (P-03) |
 | Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Planifiée (P-04) |

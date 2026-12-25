@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { AccountUser } from "@/lib/constellation/types";
+import { sessionCookieOptions } from "./cookies";
 import { getSupabaseEnv } from "./env";
 import { tokenIssuer, verifyAccessToken, type TokenCheck } from "./jwt";
 
@@ -12,6 +13,7 @@ export async function createClient(): Promise<SupabaseClient | null> {
   if (!env) return null;
   const store = await cookies();
   return createServerClient(env.url, env.key, {
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll: () => store.getAll(),
       setAll(list) {
