@@ -51,16 +51,16 @@ obtenu.
 
 | Niveau | Outil | Où | Volume | En CI |
 | ------ | ----- | -- | ------ | ----- |
-| Unitaires : règles métier, services, API, sécurité, formats | Vitest (Node) | `tests/**/*.test.ts` | 32 fichiers | Oui, bloquant |
-| Composants React, à la souris et au clavier | Vitest, jsdom, Testing Library | `tests/**/*.test.tsx` | 17 fichiers | Oui, bloquant |
+| Unitaires : règles métier, services, API, sécurité, formats | Vitest (Node) | `tests/**/*.test.ts` | 39 fichiers | Oui, bloquant |
+| Composants React, à la souris et au clavier | Vitest, jsdom, Testing Library | `tests/**/*.test.tsx` | 19 fichiers | Oui, bloquant |
 | Contrat de l'API | Redocly (`recommended-strict`) ; réponses réelles validées contre le contrat | `docs/openapi.json`, `tests/contract.test.ts` | 1 document, 9 opérations | Oui, bloquant |
-| Bout en bout, sur le site compilé | Playwright (Chromium) | `e2e/` | 26 tests | Oui, non bloquant |
-| Audit d'accessibilité automatique | axe-core, WCAG 2.2 A et AA | `e2e/accessibilite.spec.ts` | 7 états | Oui, non bloquant |
+| Bout en bout, sur le site compilé | Playwright (Chromium) | `e2e/` | 38 tests | Oui, non bloquant |
+| Audit d'accessibilité automatique | axe-core, WCAG 2.2 A et AA | `e2e/accessibilite.spec.ts` | 10 états | Oui, non bloquant |
 | Requêtes de refus de l'API | VS Code, REST Client ; aussi rejouées par `tests/security/http-requests.test.ts` | `http/` | 3 fichiers | Rejouées par les tests unitaires |
 | Audit RGAA manuel | Inspection du DOM et de l'arbre d'accessibilité | [grille-rgaa.md](grille-rgaa.md) | 106 critères | Non |
-| Parcours avec un compte | À la main, sur la production | E2E-C01 à E2E-C10 ([tests-de-bout-en-bout.md](tests-de-bout-en-bout.md#parcours-qui-demandent-un-compte-non-automatisés)) | 10 parcours | Non |
+| Parcours avec un compte | À la main, sur la production | E2E-C01 à E2E-C12 ([tests-de-bout-en-bout.md](tests-de-bout-en-bout.md#parcours-qui-demandent-un-compte-non-automatisés)) | 12 parcours | Non |
 
-Les tests unitaires et de composants comptent 902 tests, dans 49 fichiers. Ils couvrent 97,15 %
+Les tests unitaires et de composants comptent 1 007 tests, dans 58 fichiers. Ils couvrent 97,30 %
 des lignes du code applicatif (`app/`, `components/`, `lib/`, `proxy.ts`). Le seuil exigé par
 `vitest.config.mts` est de 80 %.
 
@@ -123,6 +123,11 @@ Ces règles sont vérifiées par le serveur, que l'écriture vienne du site ou d
 | REC-22 | Se connecter avec un mauvais mot de passe (E2E-C03) | Message d'erreur annoncé (`role="alert"`), aucune session | `tests/actions/auth.test.ts`, `tests/components/AuthForm.test.tsx` ; à la main | Réussi (unitaire) ; **À exécuter** (production) |
 | REC-23 | Choisir un mot de passe de plus de 72 octets (37 « é ») | Refus avant tout appel à Supabase : bcrypt ignorerait la suite | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Réussi |
 | REC-24 | Ouvrir `/login` sur un site sans Supabase | Message « Supabase n'est pas encore configuré… », bouton « Connexion » désactivé | `e2e/parcours.spec.ts` | Réussi |
+| REC-25 | Exporter ses données depuis « Mon compte » (E2E-C11) | Fichier `constellation-AAAA-MM-JJ.json` avec l'email et tout le ciel, annoncé (`role="status"`) | `tests/components/Account.test.tsx`, `tests/export.test.ts` ; à la main en production | Réussi (unitaire) ; **À exécuter** (production) |
+| REC-26 | Supprimer son compte avec son mot de passe (E2E-C12) | Compte et ciel effacés, session fermée, page « Ton compte est supprimé » ; la connexion ne marche plus | `tests/services/account.test.ts`, `tests/actions/account.test.ts` ; à la main en production, après la migration `0005` | Réussi (unitaire) ; **À exécuter** (production) |
+| REC-27 | Supprimer son compte avec un mauvais mot de passe | « Mot de passe incorrect : rien n'a été supprimé. », compte intact | `tests/services/account.test.ts`, `tests/components/Account.test.tsx` ; à la main en production | Réussi (unitaire) ; **À exécuter** (production) |
+| REC-28 | Ouvrir la page de confidentialité depuis le ciel, sans compte | Responsable, données, durées, hébergeurs et droits ; la page défile jusqu'en bas | `e2e/parcours.spec.ts`, `tests/components/AccountPages.test.tsx` | Réussi |
+| REC-29 | Ouvrir `/compte` sans être connecté | Redirigé vers `/login` | `tests/security/proxy.test.ts`, `tests/components/AccountPages.test.tsx` | Réussi |
 
 ### 4.4 Données d'un compte
 
@@ -165,7 +170,7 @@ Leurs règles sont déjà vérifiées par les tests unitaires, sur une base simu
 
 | N° | Scénario | Résultat attendu | Vérifié par | Résultat |
 | -- | -------- | ---------------- | ----------- | -------- |
-| REC-60 | Auditer avec axe le ciel, la liste, une fenêtre de palier, le formulaire, la connexion, l'inscription et la page 404 | Aucune violation « serious » ou « critical » | `e2e/accessibilite.spec.ts` | Réussi |
+| REC-60 | Auditer avec axe le ciel, la liste, une fenêtre de palier, le formulaire, la connexion, l'inscription, « Mon compte », « Compte supprimé », la confidentialité et la page 404 | Aucune violation « serious » ou « critical » | `e2e/accessibilite.spec.ts` | Réussi |
 | REC-61 | Premier Tab sur `/` ; second lien d'évitement | « Aller au contenu » apparaît et mène à `<main>` ; « Aller à la liste des paliers » ouvre la liste | `e2e/parcours.spec.ts` | Réussi |
 | REC-62 | Afficher le ciel et la liste dans une fenêtre de 320 px de large | Rien ne dépasse à droite ; la liste commence sous la barre d'outils | `e2e/parcours.spec.ts` (« petit écran ») | Réussi (anomalie D1 corrigée) |
 | REC-63 | Appuyer sur le fond du formulaire « Nouveau palier », relâcher ailleurs ; cliquer sur le fond après une saisie | La fenêtre reste ouverte, la saisie est gardée | `tests/components/StarForm.test.tsx` | Réussi (anomalie D2 corrigée) |
@@ -174,16 +179,18 @@ Leurs règles sont déjà vérifiées par les tests unitaires, sur une base simu
 | REC-66 | Ouvrir une adresse inconnue | 404, page en français, « Aller au contenu » trouve `<main>`, aucune violation de la CSP | `e2e/parcours.spec.ts`, `e2e/securite.spec.ts`, `tests/components/StatusPages.test.tsx` | Réussi (anomalie D5 corrigée) |
 | REC-67 | Mesurer les contrastes des textes, des bords de champs et du focus | Au moins 4,5:1 pour le texte, 3:1 pour les bords et le focus | `tests/contrast.test.ts` | Réussi |
 | REC-68 | Parcourir le site avec NVDA et VoiceOver, valider le HTML, zoomer à 200 % | Voir les critères concernés de la grille RGAA | [grille-rgaa.md](grille-rgaa.md#reste-à-exécuter) | **À exécuter** |
+| REC-69 | Ouvrir la connexion, l'inscription, « Mon compte », « Compte supprimé » et la page 404 dans une fenêtre de 320 × 400 px | Chaque page défile jusqu'à son dernier lien, rien ne dépasse à droite | `e2e/parcours.spec.ts` (« petite fenêtre ») | Réussi (anomalie A-16 corrigée) |
 
 ## 5. Bilan
 
-Le 11 décembre 2026, sur la branche `docs/recette`, pour les 43 scénarios du cahier :
+Le 26 décembre 2026, sur la branche `feat/rgpd`, pour les 49 scénarios du cahier (43 le 11
+décembre ; REC-25 à REC-29 et REC-69 ajoutés avec les droits des personnes, P-06) :
 
 | Résultat | Scénarios |
 | -------- | --------- |
-| Réussi par un test automatique | 35 : REC-01 à REC-06, REC-10 à REC-15, REC-21 à REC-24, REC-40 à REC-46, REC-50 à REC-53, REC-60 à REC-67 |
+| Réussi par un test automatique | 41 : REC-01 à REC-06, REC-10 à REC-15, REC-21 à REC-29, REC-40 à REC-46, REC-50 à REC-53, REC-60 à REC-67, REC-69 |
 | Constaté en production | 2 : REC-42 et REC-43 (refus sans compte) |
-| À exécuter | 13 : REC-20, REC-21, REC-22 et REC-40 en production, REC-30 à REC-35, REC-44 et REC-45 en production, REC-68 |
+| À exécuter | 16 : REC-20, REC-21, REC-22, REC-25, REC-26, REC-27 et REC-40 en production, REC-30 à REC-35, REC-44 et REC-45 en production, REC-68 |
 | En échec | Aucun |
 
 Certains scénarios comptent dans plusieurs lignes : réussis en test automatique, ils restent à
@@ -191,7 +198,7 @@ jouer en production. Les anomalies trouvées et leur correction sont dans le
 [plan de correction](plan-de-correction.md#3-registre-des-anomalies).
 
 **Ce que la recette ne prouve pas encore.** Tous les scénarios avec un compte réel restent à
-jouer : inscription, données d'un compte, jeton réel, scopes en base, isolement de deux comptes.
+jouer : inscription, données d'un compte, export et suppression, jeton réel, scopes en base, isolement de deux comptes.
 Les tests unitaires vérifient ces règles sur une base simulée, et la row level security est
 écrite dans les migrations. Seul un passage sur le projet Supabase réel montre qu'elles s'y
 appliquent.
@@ -209,9 +216,9 @@ npm run test:e2e         # parcours, audit axe et CSP sur le site compilé
 Les scénarios manuels se jouent sur la production, avec deux comptes de test, jamais de vrais
 comptes :
 
-1. Exécuter la migration `supabase/migrations/0004_token_scopes.sql` dans Supabase, si ce n'est
-   pas fait.
-2. Jouer REC-20 à REC-35 dans le navigateur.
+1. Exécuter les migrations `supabase/migrations/0004_token_scopes.sql` et
+   `0005_delete_account.sql` dans Supabase, si ce n'est pas fait.
+2. Jouer REC-20 à REC-35 dans le navigateur, REC-26 en dernier : il supprime le compte de test.
 3. Jouer les fichiers de `http/` dans VS Code, comme le décrit [http/README.md](../http/README.md).
 4. Reporter ici la date et le résultat de chaque scénario. Toute différence avec le résultat
    attendu devient une anomalie du [plan de correction](plan-de-correction.md).

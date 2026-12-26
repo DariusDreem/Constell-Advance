@@ -75,6 +75,7 @@ describe("dbFailure : traduction des erreurs de la base", () => {
     ["23514", "invalid", "Une valeur ne respecte pas les règles de la base."],
     ["42P01", "unavailable", MIGRATION_MISSING],
     ["42703", "unavailable", MIGRATION_MISSING],
+    ["PGRST202", "unavailable", MIGRATION_MISSING],
     ["PGRST204", "unavailable", MIGRATION_MISSING],
     ["PGRST205", "unavailable", MIGRATION_MISSING],
   ])("le code %s devient un refus « %s »", (code, kind, error) => {

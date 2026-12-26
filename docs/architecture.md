@@ -50,7 +50,7 @@ flowchart TB
 | Navigateur | Affiche le ciel, envoie les modifications par des Server Actions | `components/`, `app/page.tsx` |
 | Client de l'API | Appli mobile ou script : lit et modifie le ciel par l'API REST, avec un jeton | `app/api/v1/`, [README, API REST](../README.md#api-rest) |
 | Vercel | Héberge le site, fournit HTTPS (et l'en-tête HSTS), garde les journaux, crée une preview par pull request | [deploiement.md](deploiement.md) |
-| `proxy.ts` | Avant chaque page et route : nonce de la Content-Security-Policy, session rafraîchie, renvoi des connectés hors de `/login` | `proxy.ts` |
+| `proxy.ts` | Avant chaque page et route : nonce de la Content-Security-Policy, session rafraîchie, renvoi des connectés hors de `/login` et des visiteurs hors de `/compte` | `proxy.ts` |
 | Next.js | Rend les pages à la requête, exécute les Server Actions et les routes de l'API | `app/`, `next.config.ts` |
 | Supabase Auth | Comptes, mots de passe (bcrypt), émission des jetons signés en ES256 | `lib/supabase/`, `lib/services/session.ts` |
 | Supabase PostgreSQL | Les données ; chaque table ne laisse voir et modifier que les lignes de l'utilisateur connecté | `supabase/migrations/` |
@@ -65,7 +65,7 @@ serveur se trompait (voir [securite-api.md §6](securite-api.md#où-chaque-droit
 ```mermaid
 flowchart TB
   subgraph entree["Points d'entrée : app/"]
-    pages["Pages<br/>app/page.tsx, login, register"]
+    pages["Pages<br/>app/page.tsx, login, register,<br/>compte, confidentialite"]
     routes["Routes REST<br/>app/api/v1/"]
   end
   ui["Composants React<br/>components/"]
@@ -127,12 +127,12 @@ export const DELETE = deleteRoute("stars");
 | Dossier | Contenu | Testé par |
 | ------- | ------- | --------- |
 | `lib/constellation/` | Fonctions pures : statuts des paliers, détection des boucles, placement des étoiles et des constellations, ciel décrit en mots | `tests/constellation.test.ts`, `tests/sky.test.ts`, `tests/arrange.test.ts` |
-| `lib/services/` | Règles métier et écritures : paliers, domaines, centres, session et scopes | `tests/services/`, `tests/security/` |
+| `lib/services/` | Règles métier et écritures : paliers, domaines, centres, session et scopes, suppression du compte | `tests/services/`, `tests/security/` |
 | `lib/actions/` | Server Actions du site : session, scope `sky:write`, message à afficher | `tests/actions/` |
 | `lib/api/` | Authentification des requêtes, codes d'erreur, schémas Zod, document OpenAPI | `tests/api.test.ts`, `tests/contract.test.ts`, `tests/openapi.test.ts` |
 | `lib/supabase/` | Configuration (`env.ts`), clients (`server.ts`), vérification des jetons (`jwt.ts`) | `tests/security/jwt.test.ts` |
 | `lib/security/` | Content-Security-Policy, journal des événements, scopes | `tests/security/` |
-| `components/` | Ciel SVG, vue en liste, formulaires, panneau latéral, animations | `tests/components/` |
+| `components/` | Ciel SVG, vue en liste, formulaires, panneau latéral, page du compte, animations | `tests/components/` |
 | `app/` | Pages, routes de l'API, page Swagger, point de rapport CSP | `tests/api.test.ts`, `e2e/` |
 
 Le détail fichier par fichier est dans le [README, Organisation du code](../README.md#organisation-du-code).
@@ -301,6 +301,7 @@ erDiagram
 | `0002_hubs.sql` | Centres (`hubs`) et rattachement d'un domaine à un centre |
 | `0003_hub_positions.sql` | Position des centres placés à la main (`x`, `y`) et du centre principal (`sky_settings`) |
 | `0004_token_scopes.sql` | Scopes des jetons de l'API (`token_scopes`) ; politiques séparées en lecture et en écriture |
+| `0005_delete_account.sql` | Fonction `delete_account()` : un utilisateur supprime son propre compte |
 
 Trois choix du schéma protègent les données :
 
@@ -319,7 +320,8 @@ Trois choix du schéma protègent les données :
   ne peut pas être son propre prérequis. Les boucles plus longues sont refusées par
   `lib/services/stars.ts`.
 
-Supprimer un compte supprime toutes ses lignes (`on delete cascade`). Supprimer un centre
+Supprimer un compte supprime toutes ses lignes (`on delete cascade`) ; son utilisateur le fait
+depuis `/compte` ([securite-api.md §6](securite-api.md#suppression-dun-compte)). Supprimer un centre
 renvoie ses domaines au centre principal (`on delete set null (hub_id)`).
 
 ## 5. Mode démonstration
@@ -328,7 +330,7 @@ Sans les variables Supabase, `getSupabaseEnv()` (`lib/supabase/env.ts`) renvoie 
 
 - le site affiche le ciel de `lib/demo.ts`, et tout y fonctionne sans rien enregistrer
   (`live` vaut `false` dans `components/Workspace.tsx`) ;
-- les pages de connexion affichent que les comptes ne sont pas configurés ;
+- les pages de connexion et du compte affichent que les comptes ne sont pas configurés ;
 - l'API répond **503** : rien n'est ouvert par défaut.
 
 C'est ce mode que lancent les tests de bout en bout (`playwright.config.ts` vide les variables).
@@ -342,7 +344,7 @@ Ils n'ont donc besoin d'aucun secret ni d'aucune base.
 | Server Actions pour le site, API REST pour les autres clients | Le site n'a pas à gérer de jeton ; l'API suit HTTP et OpenAPI pour une appli ou un script | Les deux passent par `lib/services/`, donc mêmes règles et mêmes messages |
 | Supabase (Auth et PostgreSQL) | Comptes, mots de passe et base hébergés, offre gratuite ; la row level security protège les données même en cas d'erreur du serveur | Les migrations s'exécutent à la main dans l'éditeur SQL de Supabase |
 | Jetons vérifiés par le serveur avec `jose` | Algorithme imposé (ES256), émetteur, audience, expiration et durée de vie contrôlés, au lieu de faire confiance au jeton | Les clés publiques du projet doivent être joignables (sinon **503**) |
-| Vercel | Déploiement à chaque push, preview par pull request, HTTPS et journaux fournis | Les réglages du projet Vercel ne sont pas dans le dépôt |
+| Vercel | Déploiement à chaque push, preview par pull request, HTTPS et journaux fournis | Région des fonctions dans `vercel.json` (Paris) ; les autres réglages ne sont pas dans le dépôt |
 | Zod 4 | Un schéma valide les entrées du site et de l'API, et alimente le document OpenAPI | `lib/validation.ts`, `lib/api/schemas.ts` |
 | SVG, d3-zoom et `motion` | Un ciel zoomable, lisible par les lecteurs d'écran, avec des animations qui respectent « réduire les animations » | Une vue en liste double le ciel pour le clavier et les lecteurs d'écran |
 | Vitest, Testing Library, Playwright, axe-core | Tests rapides de la logique et des composants ; tests du site compilé dans un vrai navigateur | Voir [cahier-de-recettes.md](cahier-de-recettes.md#2-stratégie-de-test) |

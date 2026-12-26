@@ -3,13 +3,14 @@
 Ce document dit comment une anomalie de Constellation est traitée, de sa détection à sa clôture.
 Il tient le registre des anomalies trouvées et corrigées, et planifie celles qui restent.
 
-- **Date** : 11 décembre 2026.
+- **Date** : 11 décembre 2026 ; P-06 et A-16 ajoutées le 26 décembre 2026.
 - **Sources des anomalies** :
   - la CI (tests, linter, CodeQL) ;
   - l'audit axe des tests de bout en bout ;
   - l'audit RGAA manuel ([grille-rgaa.md](grille-rgaa.md#défauts-relevés)) ;
   - l'analyse OWASP ([owasp-top-10.md](owasp-top-10.md#corrections-proposées-pour-le-lot-9)) ;
   - la revue de code ;
+  - la revue des données personnelles (RGPD) ;
   - le [cahier de recettes](cahier-de-recettes.md).
 
 ## Sommaire
@@ -72,14 +73,19 @@ fait pour A-11 et A-12 (voir le registre).
 | A-13 | 2026-12-11, audit RGAA (D3) | Majeure | « Créer mon ciel », « Connexion » et « Inscription » ne se distinguaient du texte que par la couleur (1,31:1 et 2,38:1, il faut 3:1) (RGAA 10.6) | Soulignement au survol seulement | Classe `.link`, soulignement permanent (`6456a53`) | `tests/styles.test.ts` (aucun `hover:underline`), `tests/components/AuthForm.test.tsx`, `tests/components/Workspace.test.tsx` | Corrigée dans ce lot |
 | A-14 | 2026-12-11, audit RGAA (D4) | Majeure | « Nom du domaine » et « Nom du centre » n'avaient pas d'étiquette visible une fois remplis (RGAA 11.1) | Nom donné par `aria-label` et un texte indicatif | Étiquette visible autour du champ ; le texte indicatif donne un exemple (`7d86856`) | `tests/components/DomainEditor.test.tsx`, `tests/components/HubEditor.test.tsx` | Corrigée dans ce lot |
 | A-15 | 2026-12-11, audit RGAA (D5) et OWASP (A10) | Majeure | La page 404 était celle de Next.js : en anglais, sans `<main>`, « Aller au contenu » sans cible, et une violation de la CSP (RGAA 8.7, 9.2, 12.7) | Aucune page 404 ni page d'erreur propre au site | `app/not-found.tsx` et `app/error.tsx` en français ; la page d'erreur montre la référence de l'erreur, jamais son message (`4ed6992`) | `tests/components/StatusPages.test.tsx`, `e2e/parcours.spec.ts`, `e2e/securite.spec.ts`, `e2e/accessibilite.spec.ts` | Corrigée dans ce lot |
+| A-16 | 2026-12-26, développement de P-06 | Majeure | Dans une fenêtre de 400 px de haut (zoom à 200 %, téléphone à l'horizontale), le bas des pages de connexion et d'inscription était coupé, sans défilement possible : elles mesurent 442 et 464 px | `min-h-dvh` laisse `<main>` grandir au-delà de la fenêtre, et `body` ne défile pas (`overflow: hidden`) | `<main>` prend la hauteur de la fenêtre (`h-dvh`) et défile lui-même ; même correction préventive sur la page d'erreur, plus courte | `e2e/parcours.spec.ts` (« petite fenêtre ») : les tests de `/login` et `/register` échouaient sur l'ancienne mise en page | Corrigée sur la branche `feat/rgpd`, en attente de fusion |
 
 Les PR #15 et #16 regroupent les corrections de leur lot. Le détail de chaque correction est dans
 le message de son commit.
 
 ## 4. Corrections planifiées
 
-Ces corrections viennent de l'analyse OWASP. Elles ne corrigent pas un défaut constaté en usage :
-elles ajoutent une protection. Aucune n'est faite dans ce lot.
+P-01 à P-05 viennent de l'analyse OWASP. Elles ne corrigent pas un défaut constaté en usage :
+elles ajoutent une protection. P-06 vient de la revue des données personnelles : le site en
+gardait sans dire lesquelles, ni permettre de les récupérer ou de les effacer.
+
+**P-06 est codée, pas encore en ligne.** Elle sera close quand la migration sera exécutée, la pull
+request fusionnée et les vérifications en production réussies.
 
 | N° | Priorité | Correction | Risque | Ce qu'elle demande | Vérification prévue |
 | -- | -------- | ---------- | ------ | ------------------ | ------------------- |
@@ -88,6 +94,7 @@ elles ajoutent une protection. Aucune n'est faite dans ce lot.
 | P-03 | Moyenne | Alerte sur les événements `warn` du journal ; événement `auth.logout` | A09 | L'alerte est un réglage du compte Vercel (log drain ou alerte), à faire par le propriétaire. L'événement de déconnexion est du code, avec un effort faible | Test unitaire de l'événement ; alerte déclenchée à la main |
 | P-04 | Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Modifier `.github/workflows/` ; Dependabot sait tenir les SHA à jour | Exécution de la CI sur la pull request |
 | P-05 | Basse | Erreurs 500 de l'API au journal de sécurité (événement `api.error`, sans détail sensible) | A09, A10 | Code, avec un effort faible | Test unitaire de `lib/api/handler.ts` |
+| P-06 | Haute | Droits des personnes : page `/confidentialite`, export des données et suppression du compte sur `/compte`, fonctions de Vercel à Paris | RGPD, articles 13, 15, 17 et 20 | Code sur la branche `feat/rgpd`. Le propriétaire exécute `0005_delete_account.sql` dans Supabase **avant** la fusion, et tranche le point ouvert sur le contrat de Vercel ([securite-api.md §9](securite-api.md#données-personnelles-et-rgpd)) | Tests unitaires, de composants, e2e et axe : REC-25 à REC-29 et REC-69 du [cahier de recettes](cahier-de-recettes.md#43-comptes). **À exécuter** en production : export, suppression d'un compte de test, région `cdg1` |
 
 Les vérifications **À exécuter** du cahier de recettes ne sont pas des corrections : elles
 deviennent des anomalies du registre seulement si leur résultat diffère de l'attendu.

@@ -5,8 +5,9 @@ import { API_POLICY } from "../../lib/security/csp";
 /*
  * proxy.ts runs before every page and API route: it sends the
  * Content-Security-Policy with a fresh nonce, refreshes the Supabase session
- * and sends signed-in users away from /login and /register. Supabase is
- * replaced; what is tested is what the proxy hands to Next.js and the browser.
+ * and sends away whoever asks for a page that is not meant for them (/login
+ * once signed in, /compte before). Supabase is replaced; what is tested is
+ * what the proxy hands to Next.js and the browser.
  */
 
 type CookieList = { name: string; value: string; options: object }[];
@@ -187,6 +188,49 @@ describe("session Supabase", () => {
     // Assert
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it.each([
+    ["un visiteur de /compte vers la connexion", null, "/compte", "/login"],
+    ["un jeton refusé de /compte vers la connexion", "jeton-forge", "/compte", "/login"],
+    ["un utilisateur connecté de /compte/supprime vers son compte", "jeton-valide", "/compte/supprime", "/compte"],
+  ])("envoie %s", async (_label, token, path, destination) => {
+    // Arrange
+    supabase.token = token;
+
+    // Act
+    const response = await visit(path);
+
+    // Assert
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`http://localhost${destination}`);
+  });
+
+  it.each([
+    ["/compte à un utilisateur connecté", "jeton-valide", "/compte"],
+    ["/compte/supprime à un visiteur", null, "/compte/supprime"],
+    ["/confidentialite à un visiteur", null, "/confidentialite"],
+    ["/confidentialite à un utilisateur connecté", "jeton-valide", "/confidentialite"],
+  ])("montre %s", async (_label, token, path) => {
+    // Arrange
+    supabase.token = token;
+
+    // Act
+    const response = await visit(path);
+
+    // Assert
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("montre /compte sur un site sans comptes, comme la page de connexion", async () => {
+    // Arrange
+    supabase.env = null;
+
+    // Act
+    const response = await visit("/compte");
+
+    // Assert
+    expect(response.headers.get("location")).toBeNull();
   });
 
   it("laisse un visiteur sur la page de connexion", async () => {

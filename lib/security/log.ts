@@ -21,6 +21,10 @@ export type SecurityEvent =
   | "auth.token.rate_limited"
   /** Session closed by POST /api/v1/auth/logout: its refresh token no longer works. */
   | "auth.logout"
+  /** Account deleted by its owner, with all its data. */
+  | "account.deleted"
+  /** Deletion asked but not done: wrong password, Supabase not answering… */
+  | "account.delete_refused"
   /** API request without a valid token or session (HTTP 401). */
   | "api.unauthenticated"
   /** Write sent from another site with the user's cookie (HTTP 403). */
@@ -34,6 +38,7 @@ const WARNINGS = new Set<SecurityEvent>([
   "auth.login.refused",
   "auth.token.refused",
   "auth.token.rate_limited",
+  "account.delete_refused",
   "api.unauthenticated",
   "api.cross_site_refused",
   "api.scope_refused",

@@ -506,6 +506,25 @@ describe("Sidebar", () => {
       expect(auth.signOut).toHaveBeenCalledOnce();
     });
 
+    it("mène l'utilisateur connecté à la page de son compte", () => {
+      // Act
+      renderSidebar({ user: ACCOUNT });
+
+      // Assert: the name holds the visible text (WCAG 2.5.3).
+      expect(screen.getByRole("link", { name: "Mon compte alice@exemple.fr" })).toHaveAttribute("href", "/compte");
+    });
+
+    it.each([
+      ["un visiteur", null],
+      ["l'utilisateur connecté", ACCOUNT],
+    ])("mène %s à la page de confidentialité", (_label, user) => {
+      // Act
+      renderSidebar({ user });
+
+      // Assert
+      expect(screen.getByRole("link", { name: "Confidentialité" })).toHaveAttribute("href", "/confidentialite");
+    });
+
     it("garde l'initiale et la déconnexion quand le panneau est replié", () => {
       // Arrange
       window.localStorage.setItem(STORAGE_KEY, "1");
@@ -517,6 +536,7 @@ describe("Sidebar", () => {
       expect(screen.getByTitle("alice@exemple.fr")).toHaveTextContent("A");
       expect(screen.queryByText("alice@exemple.fr")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Déconnexion" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Mon compte : alice@exemple.fr" })).toHaveAttribute("href", "/compte");
     });
   });
 });

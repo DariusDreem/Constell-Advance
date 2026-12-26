@@ -49,7 +49,7 @@ Ce job ne fait pas partie des vérifications obligatoires de la branche `main`. 
 
 ## Audit d'accessibilité automatique (axe-core)
 
-`e2e/accessibilite.spec.ts` audite sept états du site avec `@axe-core/playwright`, sur les règles WCAG 2.0, 2.1 et 2.2 de niveaux A et AA, celles sur lesquelles repose le RGAA 4.1.2 :
+`e2e/accessibilite.spec.ts` audite dix états du site avec `@axe-core/playwright`, sur les règles WCAG 2.0, 2.1 et 2.2 de niveaux A et AA, celles sur lesquelles repose le RGAA 4.1.2 :
 
 | État audité | Comment il est atteint |
 | --- | --- |
@@ -59,6 +59,9 @@ Ce job ne fait pas partie des vérifications obligatoires de la branche `main`. 
 | Formulaire « Nouveau palier » | bouton « Nouveau palier » |
 | Page de connexion | `/login` |
 | Page d'inscription | `/register` |
+| « Mon compte », formulaire de suppression ouvert | `/compte`, bouton « Supprimer mon compte » |
+| « Compte supprimé » | `/compte/supprime` |
+| Confidentialité | `/confidentialite` |
 | Page 404 | `/page-inexistante` |
 
 Un test échoue sur toute violation d'impact « serious » ou « critical ». Les autres (« moderate », « minor ») et les vérifications qu'axe ne peut pas trancher seule (« incomplete », par exemple un contraste sur un fond en dégradé) sont jointes au rapport pour être revues à la main. Voir la fonction `audit` dans `e2e/helpers.ts` :
@@ -96,6 +99,10 @@ expect(blocking, "violations axe graves ou critiques").toEqual([]);
 | Connexion sans comptes | Message « Supabase n'est pas encore configuré… », bouton « Connexion » désactivé |
 | Connexion → inscription | Le lien mène à `/register` ; le mot de passe a pour description « 8 caractères minimum. » |
 | Petit écran (320 × 640) | Panneau replié : rien ne dépasse à droite de `<main>` ; « Liste », la pause, « Nouveau palier » et la légende sont entièrement visibles ; dans la liste, le titre commence sous le bandeau et la barre d'outils |
+| Mon compte, sans comptes activés | Message « Supabase n'est pas encore configuré… », « Exporter mes données » et « Supprimer définitivement » désactivés |
+| Confirmation de suppression au clavier | Entrée ouvre le formulaire, Tab atteint « Mot de passe » ; « Annuler » referme et rend le focus au bouton d'origine |
+| Confidentialité | Le lien du panneau mène à `/confidentialite`, qui défile à la molette jusqu'à « Retour au ciel » |
+| Petite fenêtre (320 × 400) | Connexion, inscription, compte, compte supprimé et page 404 défilent jusqu'à leur dernier lien, sans dépasser à droite |
 | Adresse inconnue | Réponse 404, titre « Page introuvable · Constellation », Tab puis Entrée placent le focus sur `<main>`, « Retour au ciel » ramène au ciel |
 
 **À savoir : Cache Components.** Le projet active `cacheComponents` (`next.config.ts`). Après une navigation côté client, la page précédente reste dans le document, cachée. Les tests cherchent donc les éléments par rôle (`getByRole`, qui ignore les éléments cachés) ou filtrent les éléments visibles :
@@ -104,7 +111,7 @@ expect(blocking, "violations axe graves ou critiques").toEqual([]);
 page.getByLabel("Mot de passe").filter({ visible: true })
 ```
 
-Stabilité : la suite complète (16 tests) a été lancée trois fois de suite en local (`--repeat-each=3`) : 48 exécutions réussies, aucune instable. Les 5 tests ajoutés au lot 9 (petit écran, page 404) ont été lancés de même : 15 exécutions réussies, aucune instable. La suite compte aujourd'hui 26 tests.
+Stabilité : la suite complète (16 tests) a été lancée trois fois de suite en local (`--repeat-each=3`) : 48 exécutions réussies, aucune instable. Les 5 tests ajoutés au lot 9 (petit écran, page 404) ont été lancés de même : 15 exécutions réussies, aucune instable. La suite compte aujourd'hui 38 tests.
 
 ## Content-Security-Policy dans le navigateur
 
@@ -115,6 +122,7 @@ Stabilité : la suite complète (16 tests) a été lancée trois fois de suite e
 | Ciel | `/` chargé, vue en liste, formulaire « Nouveau palier » : politique à nonce et `'strict-dynamic'`, aucune violation |
 | Connexion et inscription | `/login`, puis le lien vers `/register` (navigation côté client) : aucune violation |
 | Documentation Swagger | `/api/docs` s'affiche et s'ouvre (fichiers chargés depuis jsDelivr) sous sa politique par hash : aucune violation |
+| Compte et confidentialité | `/compte`, formulaire de suppression ouvert, puis le lien vers `/confidentialite` : aucune violation |
 | Page 404 | `/page-inexistante` répond 404 sous la politique à nonce, sans violation (la page 404 par défaut de Next.js en produisait une) |
 | Nonce | Deux chargements de `/login` donnent deux nonces différents |
 | Blocage | Un gestionnaire `onclick` injecté ne s'exécute pas et une image d'un autre site est refusée : deux violations signalées |
@@ -137,3 +145,5 @@ Ces parcours écrivent dans une base Supabase. Les automatiser demanderait un pr
 | E2E-C08 | Isolement des comptes | Créer un palier avec le compte A, se connecter avec le compte B | Le compte B ne voit aucun palier du compte A (row level security) | À exécuter |
 | E2E-C09 | Erreur d'enregistrement | Couper le réseau (outils de développement, « Offline »), valider un palier | Le palier revient à son état d'avant, message « Connexion perdue… » | À exécuter |
 | E2E-C10 | API REST avec jeton | `POST /api/v1/auth/token` (identifiants du compte), puis `GET /api/v1/sky` avec `Authorization: Bearer …` | Réponse 200 avec le ciel du compte ; sans jeton, 401 | À exécuter |
+| E2E-C11 | Export des données | « Mon compte », « Exporter mes données », ouvrir le fichier | JSON avec l'email et tout le ciel du compte, identique à `GET /api/v1/sky` | À exécuter |
+| E2E-C12 | Suppression du compte | Avec un compte de test, après la migration `0005` : « Mon compte », « Supprimer mon compte », un mauvais mot de passe, puis le bon ; se reconnecter | Refus d'abord, compte intact ; puis « Ton compte est supprimé », connexion refusée, compte absent de *Authentication → Users* et des tables | À exécuter |

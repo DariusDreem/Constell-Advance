@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ## [Non publié]
 
+### Ajouté
+
+- Page publique « Confidentialité » (`/confidentialite`) : responsable, données gardées, raisons, durées, hébergeurs, cookies et droits ; liée depuis le panneau, la connexion et l'inscription. Ce qui vient de l'extérieur du code est dans `lib/privacy.ts`.
+- Page « Mon compte » (`/compte`) : « Exporter mes données » enregistre la réponse de `GET /api/v1/sky` dans un fichier JSON ; « Supprimer mon compte » efface le compte et tout son ciel, après vérification du mot de passe. La suppression demande la migration `supabase/migrations/0005_delete_account.sql`, à exécuter dans Supabase ; sans elle, le bouton l'annonce et rien n'est supprimé.
+- Événements `account.deleted` et `account.delete_refused` au journal de sécurité, sans email ni mot de passe.
+- Correction planifiée P-06 (droits des personnes, RGPD) et anomalie A-16 au plan de correction ; 6 scénarios de recette. L'export, la suppression et la région restent à vérifier en production.
+
+### Modifié
+
+- Fonctions de Vercel placées à Paris (`cdg1`) par `vercel.json`, près de la base Supabase.
+
+### Corrigé
+
+- Pages de connexion et d'inscription dans une fenêtre basse (zoom à 200 %, téléphone à l'horizontale) : elles défilent jusqu'en bas, au lieu d'être coupées (A-16).
+
 ## [1.1.0] - 2026-12-16
 
 ### Ajouté
