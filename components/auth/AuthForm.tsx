@@ -99,6 +99,13 @@ export function AuthForm({ mode, configured }: { mode: "login" | "register"; con
             {copy.otherLink}
           </Link>
         </p>
+        {/* Said where the data is collected (GDPR, article 13). */}
+        <p className="text-sm text-white/55">
+          Ce que le site garde sur toi :{" "}
+          <Link href="/confidentialite" className="link font-medium text-violet-200">
+            Confidentialité
+          </Link>
+        </p>
       </div>
     </main>
   );

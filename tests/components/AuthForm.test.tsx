@@ -147,6 +147,14 @@ describe("AuthForm", () => {
     });
   });
 
+  it.each(["login", "register"] as const)("mène à la page de confidentialité (%s)", (mode) => {
+    // Act
+    render(<AuthForm mode={mode} configured />);
+
+    // Assert
+    expect(screen.getByRole("link", { name: "Confidentialité" })).toHaveAttribute("href", "/confidentialite");
+  });
+
   describe("Supabase non configuré", () => {
     it("explique pourquoi et bloque l'envoi", async () => {
       // Arrange
