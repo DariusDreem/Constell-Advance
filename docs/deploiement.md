@@ -59,9 +59,20 @@ enregistrer, et l'API répond 503 ([architecture.md §5](architecture.md#5-mode-
    | 2 | [`0002_hubs.sql`](../supabase/migrations/0002_hubs.sql) | Pas de centres ; leur création par l'API répond 503 |
    | 3 | [`0003_hub_positions.sql`](../supabase/migrations/0003_hub_positions.sql) | Les centres ne gardent pas leur place |
    | 4 | [`0004_token_scopes.sql`](../supabase/migrations/0004_token_scopes.sql) | Un jeton limité à la lecture ne peut pas être émis (503) |
+   | 5 | [`0005_delete_account.sql`](../supabase/migrations/0005_delete_account.sql) | Un utilisateur ne peut pas supprimer son compte : le bouton l'annonce, rien n'est supprimé |
 
 3. Vérifier dans **Table Editor** que les tables `domains`, `stars`, `star_prerequisites`,
    `hubs`, `sky_settings` et `token_scopes` existent, chacune avec **RLS enabled**.
+4. Vérifier dans **SQL Editor** que la fonction de la migration 5 a les droits prévus :
+
+   ```sql
+   select prosecdef,
+          has_function_privilege('anon', oid, 'execute') as anon,
+          has_function_privilege('authenticated', oid, 'execute') as authenticated
+   from pg_proc where oid = 'public.delete_account()'::regprocedure;
+   ```
+
+   Attendu : `prosecdef` vrai, `anon` faux, `authenticated` vrai.
 
 Chaque migration commence par un commentaire qui dit après laquelle l'exécuter, par exemple
 `0004_token_scopes.sql` :
@@ -104,6 +115,10 @@ répond 503 plutôt que d'accepter un jeton sans le vérifier.
 4. Garder la protection des previews (**Settings → Deployment Protection**) : une preview n'est
    alors ouverte qu'aux membres de l'équipe Vercel.
 
+La **région des fonctions** est dans le dépôt : `vercel.json` les place à Paris (`cdg1`), près de la
+base Supabase. L'offre Hobby n'accepte qu'une région. `proxy.ts` ne suit pas ce réglage et
+peut s'exécuter dans une autre région.
+
 Les variables `NEXT_PUBLIC_*` sont **figées au moment du build** : Next.js les recopie dans le
 code compilé. Après en avoir changé une, il faut **redéployer** (**Deployments → … → Redeploy**)
 pour qu'elle soit prise en compte.
@@ -140,6 +155,9 @@ qui en a besoin répond 503 tant qu'elle manque.
 | L'API refuse sans jeton | `curl -X POST https://constell-advance.vercel.app/api/v1/auth/logout` | `401` | Constaté le 2026-12-16 |
 | La documentation de l'API est en ligne | Ouvrir `/api/docs` | `200`, Swagger UI | Constaté le 2026-12-16 |
 | Le contrat publié est celui du dépôt | `curl https://constell-advance.vercel.app/api/v1/openapi.json` | Contient les chemins de `docs/openapi.json` | Constaté le 2026-12-16 (`/auth/logout` présent) |
+| Les fonctions tournent à Paris | `curl -sI https://constell-advance.vercel.app/login`, en-tête `x-vercel-id` | Le dernier code de région est `cdg1` (constaté `iad1`, Washington, le 2026-12-25, avant `vercel.json`) | **À exécuter** |
+| La page de confidentialité est en ligne | Ouvrir `/confidentialite` sans être connecté | `200`, avec le responsable et les durées | **À exécuter** |
+| Un compte s'exporte puis se supprime | REC-25 et REC-26 du [cahier de recettes](cahier-de-recettes.md#43-comptes), avec un compte de test | Fichier JSON complet ; compte absent de Supabase | **À exécuter** |
 | Un compte se connecte | Se connecter sur le site | Le ciel du compte, pas celui de démonstration | **À exécuter** |
 | Les événements de sécurité arrivent au journal | Vercel, **Logs**, filtre `security` | Des lignes JSON `auth.*`, `api.*` | **À exécuter** |
 
@@ -172,7 +190,9 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Vercel | Branche de production | **À relever** (constaté : `main` déploie en production) |
 | Vercel | Variables définies pour Production et pour Preview | **À relever** |
 | Vercel | Protection des previews (*Deployment Protection*) | **À relever** (constaté : previews protégées par l'authentification Vercel) |
-| Vercel | Région des fonctions, version de Node.js | **À relever** |
+| Vercel | Offre | Hobby (gratuite), donnée par le propriétaire en décembre 2026 : journaux gardés 1 heure |
+| Vercel | Région des fonctions | `cdg1` (Paris), dans `vercel.json` ; à constater en production ([section 6](#6-vérifier-après-un-déploiement)) |
+| Vercel | Version de Node.js | **À relever** |
 | Vercel | Domaines du projet | **À relever** (adresse de production connue : `constell-advance.vercel.app`) |
 | Supabase | *Site URL* et *Redirect URLs* | **À relever** |
 | Supabase | Confirmation de l'email | **À relever** |
@@ -180,7 +200,10 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Supabase | *Access token expiry* | **À relever** (3 600 s au plus exigé) |
 | Supabase | Politique de mot de passe | **À relever** |
 | Supabase | Migrations exécutées et dates | **À relever** |
-| Supabase | Offre, sauvegardes | **À relever** |
+| Supabase | Région de la base | Paris, donnée par le propriétaire en décembre 2026 |
+| Supabase | Offre, sauvegardes | Free, donnée par le propriétaire le 2026-12-26 : pas de sauvegarde automatique, journaux gardés 1 jour, projet mis en pause après une semaine sans activité |
+| Supabase | *Write audit logs to the database* | Désactivé, donné par le propriétaire le 2026-12-26. Activé, il garderait des adresses IP dans la base : la page `/confidentialite` devrait alors le dire |
+| Supabase | Envoi des emails (service de Supabase ou SMTP personnalisé) | **À relever**. Un SMTP personnalisé est un sous-traitant de plus, à ajouter à `/confidentialite` |
 
 ## 9. Héberger ailleurs que sur Vercel
 

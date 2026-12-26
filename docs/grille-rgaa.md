@@ -54,6 +54,11 @@ Hors échantillon : la documentation Swagger (`/api/docs`), outil tiers destiné
 le ciel d'un compte connecté, qui utilise les mêmes composants que la démonstration (à auditer
 avec un vrai compte, voir [Reste à exécuter](#reste-à-exécuter)).
 
+Ajoutées après l'audit, le 26 décembre 2026 : « Mon compte » (`/compte`), « Compte supprimé »
+(`/compte/supprime`) et « Confidentialité » (`/confidentialite`). Elles passent l'audit axe et les
+parcours au clavier de `e2e/`, mais les 106 critères n'y ont pas été passés à la main : les
+résultats ci-dessous ne valent que pour P1 à P8.
+
 ## Résultats
 
 | Thème | Critères | C | NC | NA | À exécuter |
@@ -119,6 +124,7 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 | Validité du code HTML rendu | 8.2 | Nu HTML Checker (validator.w3.org/nu) sur le HTML de P1 à P8 |
 | Zoom réel à 200 % et zoom du texte seul | 10.4 | Chrome et Firefox (« Zoom texte seulement ») sur P3, P4, P5, P6, P7 |
 | Espacement du texte | 10.12 | Bookmarklet d'espacement WCAG sur P2 à P7 |
+| Pages « Mon compte », « Compte supprimé » et « Confidentialité » | tous | À la main, comme P1 à P8 |
 | Ciel d'un compte connecté (section compte, déconnexion, ciel vide) | tous | Preview Vercel avec un vrai compte |
 
 ---
@@ -246,7 +252,7 @@ Points qui ne rendent pas un critère non conforme, mais méritent d'être revus
 
 | Critère | Sujet | Statut | Constat et preuve |
 | ------- | ----- | ------ | ----------------- |
-| 12.1 | Deux systèmes de navigation | NA | Cas particulier prévu par le critère : site de très peu de pages (trois), toutes atteignables depuis l'accueil. |
+| 12.1 | Deux systèmes de navigation | NA | Cas particulier prévu par le critère : site de très peu de pages (accueil, connexion, inscription, compte, confidentialité), toutes atteignables depuis l'accueil. |
 | 12.2 | Menus et navigation toujours à la même place | C | Connexion et inscription ont la même mise en page (logo en tête de la carte) ; le panneau de navigation n'existe que sur l'accueil, la seule page qui en a besoin. |
 | 12.3 | Plan du site pertinent | NA | Pas de plan du site (12.1 sans objet). |
 | 12.4 | Accès au plan du site | NA | Idem. |

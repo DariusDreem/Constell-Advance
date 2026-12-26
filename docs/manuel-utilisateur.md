@@ -40,6 +40,19 @@ ciel d'origine. Le lien **Créer mon ciel**, à côté, mène à l'inscription.
 Le bouton **Déconnexion**, au même endroit, ferme la session ; le site revient au ciel de
 démonstration.
 
+### Récupérer ses données ou supprimer son compte
+
+En bas du panneau de gauche, **Mon compte** ouvre la page `/compte` :
+
+- **Exporter mes données** enregistre un fichier `constellation-AAAA-MM-JJ.json` avec l'email,
+  l'identifiant et tout le ciel : centres, domaines, paliers et leurs liens ;
+- **Supprimer mon compte** demande le mot de passe, puis **Supprimer définitivement** efface le
+  compte et tout son ciel. C'est immédiat et sans retour : exporter d'abord ses données si on veut
+  les garder.
+
+La page **Confidentialité**, liée au même endroit et sous les formulaires de connexion, dit ce que
+le site garde, où, combien de temps, et à qui écrire.
+
 ## 3. Lire le ciel
 
 | Élément | Ce qu'il représente |
@@ -136,6 +149,8 @@ Ce qui a été vérifié et ce qui reste à vérifier : [grille RGAA](grille-rga
 | « Ce palier est verrouillé : atteins d'abord ses prérequis. » | Un prérequis n'est pas atteint | Valider d'abord les paliers cités |
 | « Ces prérequis créeraient une boucle entre les paliers. » | A dépendrait de B qui dépend déjà de A | Retirer l'un des prérequis |
 | « Connexion perdue : la modification n'a pas été enregistrée. » | Le réseau a coupé pendant l'enregistrement | Le ciel est revenu à son état réel ; refaire la modification |
+| « Mot de passe incorrect : rien n'a été supprimé. » | Le mot de passe tapé pour supprimer le compte n'est pas le bon | Le retaper ; le compte est intact |
+| « Export incomplet : … » | Une partie du ciel n'a pas pu être lue | Réessayer ; si le message revient, le signaler |
 | La page de connexion dit que les comptes ne sont pas configurés | Le site tourne sans base (mode démonstration) | Rien à faire côté visiteur ; voir le [manuel de déploiement](deploiement.md) |
 
 Un défaut à signaler : ouvrir une issue « Bogue » sur le dépôt GitHub. Son traitement suit le

@@ -60,7 +60,7 @@ document s'y réfère au lieu de le répéter.
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
 | A07 Authentification | Oui | Partiel | Cookies de session lisibles en JavaScript ; pas de MFA ; politique de mot de passe Supabase **À exécuter** |
 | A08 Intégrité | Oui | Couvert | Épinglage des actions par SHA (voir A03) |
-| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions du site non journalisées |
+| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; journaux gardés 1 heure ; déconnexions du site non journalisées |
 | A10 Conditions exceptionnelles | Oui | Partiel | Erreurs 500 absentes du journal de sécurité ; la page 404 par défaut est remplacée (lot 9) |
 
 Aucun risque n'est sans objet : Constellation est une application multi-utilisateur exposée sur
@@ -337,7 +337,7 @@ reçues du client.
 
 - Journal des événements de sécurité en JSON, une ligne par événement, `"type":"security"` :
   connexions réussies et refusées, jetons émis, refusés ou limités, requêtes sans session,
-  écritures venues d'un autre site, violations de la CSP (`lib/security/log.ts`, détail dans
+  écritures venues d'un autre site, comptes supprimés, violations de la CSP (`lib/security/log.ts`, détail dans
   [securite-api.md §9](securite-api.md#9-journal-des-événements-de-sécurité)).
 - Format exploitable par un outil (JSON), valeurs encodées et coupées, sans secret.
 - Refus en niveau `warn`, succès en `info` : un filtre sur le niveau isole les incidents.
@@ -350,8 +350,8 @@ reçues du client.
 - **Recommandation** : aucune alerte. Les lignes arrivent dans les journaux Vercel, mais
   personne n'est prévenu d'une rafale de `auth.login.refused` ou de `csp.violation`. Brancher un
   *log drain* Vercel vers un outil d'alerte, ou une alerte Vercel sur le volume de `warn`.
-- **Recommandation** : fixer la durée de conservation (la CNIL recommande de six mois à un an
-  pour des journaux de sécurité) et vérifier celle qu'offre le plan Vercel.
+- **Recommandation** : allonger la durée de conservation. L'offre gratuite de Vercel garde les
+  journaux 1 heure ; la CNIL recommande de six mois à un an pour des journaux de sécurité.
 - **Recommandation** : la fermeture de session par l'API (`POST /api/v1/auth/logout`) écrit
   l'événement `auth.logout` ; la déconnexion du site (`signOut()`) ne l'écrit pas encore.
 - **À exécuter** : constater les événements `auth.*` et `csp.violation` dans les journaux de la

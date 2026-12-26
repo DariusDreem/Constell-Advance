@@ -379,6 +379,9 @@ Toute écriture envoyée avec le cookie depuis un autre site reçoit **403** ava
 | `GET` | `/` | Public | `sky:read`, vérifié par la base | Visiteur : ciel de démonstration, rien n'est lu dans la base ; connecté : son ciel, lu sous la row level security | 200, démonstration | 200, son ciel | 200, son propre ciel seulement |
 | `GET` | `/login` | Public | — | Aucune donnée d'utilisateur | 200 | Redirigé vers `/` | Redirigé vers `/` |
 | `GET` | `/register` | Public | — | Aucune donnée d'utilisateur | 200 | Redirigé vers `/` | Redirigé vers `/` |
+| `GET` | `/confidentialite` | Public | — | Aucune donnée d'utilisateur : la même page pour tous | 200 | 200 | 200 |
+| `GET` | `/compte` | Session | — | Ne montre que l'email du compte de la session ; l'export passe par `GET /api/v1/sky` | Redirigé vers `/login` | 200, son compte | 200, son propre compte seulement |
+| `GET` | `/compte/supprime` | Public | — | Aucune donnée d'utilisateur : confirme une suppression déjà faite | 200 | Redirigé vers `/compte` | Redirigé vers `/compte` |
 
 #### Server Actions du site
 
@@ -393,6 +396,7 @@ main dans le cookie) reçoit « Cette session ne permet que la lecture… » et 
 | Action | `signIn` | Public | — | Supabase Auth ; même message pour un email inconnu et un mauvais mot de passe | Session ouverte avec de bons identifiants, sinon « Email ou mot de passe incorrect. » | idem | N'ouvre une session que sur un compte dont il a le mot de passe |
 | Action | `signUp` | Public | — | Supabase Auth ; le compte ne s'ouvre qu'après confirmation de l'email | Compte créé, à confirmer par email | idem (un autre compte) | Avec l'email d'un compte existant : même réponse, aucun accès à ce compte (si la confirmation d'email est active dans Supabase) |
 | Action | `signOut` | Session | — | Révoque les jetons de rafraîchissement de ce compte | Sans effet, retour à l'accueil | Session fermée | Ne ferme que sa propre session |
+| Action | `deleteAccount` | Session | `sky:write` | Mot de passe du compte vérifié par Supabase Auth ; la fonction SQL `delete_account()` ne prend aucun paramètre et supprime le compte du jeton (`auth.uid()`) | « Ta session a expiré : reconnecte-toi. » | Compte et ciel supprimés, puis redirigé vers `/compte/supprime` ; « Mot de passe incorrect : rien n'a été supprimé. » sinon | Ne peut supprimer que son propre compte |
 | Action | `saveHub` | Session | `sky:write` | Comme `POST` et `PUT /hubs` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé par la base, rien n'est écrit |
 | Action | `deleteHub` | Session | `sky:write` | Comme `DELETE /hubs/{id}` | « Ta session a expiré : reconnecte-toi. » | Supprimé | Répond « succès » (suppression idempotente), mais rien n'est supprimé |
 | Action | `placeHubs` | Session | `sky:write` | Comme `PUT /hubs/placement` | « Ta session a expiré : reconnecte-toi. » | Enregistré | « Un de ces centres n'existe pas. », rien n'est enregistré |
@@ -440,6 +444,33 @@ Bob, et une session `sky:read` n'y écrit rien. Deux tests vérifient chaque cou
   politiques avaient disparu : Alice ne lit ni ne modifie toujours rien du ciel de Bob, et chaque
   requête envoyée par les services nomme son `user_id`. Retirer un seul de ces filtres du code
   fait échouer le test (vérifié pour chacun des 14 filtres).
+
+### Suppression d'un compte
+
+Le serveur n'a que la clé publiable de Supabase : il ne peut pas supprimer un compte avec l'API
+d'administration, et lui donner la clé `service_role` ouvrirait toute la base. La migration
+`0005_delete_account.sql` ajoute donc une fonction SQL, `public.delete_account()`, qui a les droits
+de son propriétaire (`security definer`). Elle est la seule de ce genre, et tient en peu :
+
+- elle ne prend aucun paramètre et supprime le compte du jeton (`auth.uid()`) : l'appel ne peut
+  pas en désigner un autre ;
+- elle exige `sky:write` : un jeton `sky:read` est refusé (`42501`) ;
+- seul le rôle `authenticated` peut l'appeler, et son `search_path` est vide.
+
+Supprimer la ligne de `auth.users` supprime le reste en cascade : centres, domaines, paliers,
+prérequis, réglages, scopes, et les sessions de Supabase Auth.
+
+Avant de l'appeler, `lib/services/account.ts` demande à Supabase Auth de vérifier le mot de passe :
+une session laissée ouverte sur un poste partagé ne suffit pas. Un jeton d'accès déjà émis reste
+valable jusqu'à son expiration, une heure au plus, mais il ne lit plus rien et ne peut plus rien
+écrire : ses lignes n'existent plus, et les clés étrangères refusent un compte absent.
+
+**Limite.** Le mot de passe est demandé par le site, pas par la base. Un jeton `sky:write` volé
+peut appeler `delete_account()` directement, comme il peut déjà effacer tout le ciel.
+
+**Migration.** Tant que `0005_delete_account.sql` n'est pas exécutée, le bouton répond « Cette
+fonctionnalité demande une migration Supabase… » et rien n'est supprimé. Son exécution dans
+l'éditeur SQL de Supabase est **À exécuter** par l'administrateur du projet.
 
 ## 7. Requêtes venues d'un autre site (CSRF)
 
@@ -528,6 +559,8 @@ conserve et permet de filtrer (onglet *Logs*, rechercher `"type":"security"`). E
 | `api.unauthenticated`     | warn   | Requête sans jeton ni session valides (401)                              | `reason` : `no_session`, `invalid_token`, `malformed_authorization` |
 | `api.cross_site_refused`  | warn   | Écriture par cookie venue d'un autre site (403)                          | `origin`                       |
 | `api.scope_refused`       | warn   | Jeton ou session sans le scope de l'opération (403)                      | `userId`, `required`, `granted` |
+| `account.deleted`         | info   | Compte supprimé par son utilisateur                                      | `userId`                       |
+| `account.delete_refused`  | warn   | Suppression refusée ou échouée                                           | `userId`, `reason` : `forbidden` (mot de passe), `unavailable`, `failed` |
 | `csp.violation`           | warn   | Le navigateur a bloqué un contenu interdit par la politique              | `document`, `directive`, `blocked`, `disposition` |
 
 Chaque ligne porte aussi `time`, `method`, `path` (sans query string) et `ip` (première adresse
@@ -540,13 +573,39 @@ par requête et refuse les corps de plus de 16 ko.
 
 **Données personnelles.** L'adresse IP et l'identifiant d'utilisateur sont des données
 personnelles, traitées pour la sécurité du service (intérêt légitime). La durée de conservation
-est celle des journaux de l'hébergeur ; la CNIL recommande de 6 mois à 1 an pour des journaux de
-sécurité. **À fixer** par le propriétaire du projet selon son offre Vercel.
+est celle des journaux de l'hébergeur : **1 heure** avec l'offre gratuite de Vercel (Hobby), celle
+du projet. C'est peu pour enquêter après une attaque : la CNIL recommande de 6 mois à 1 an pour des
+journaux de sécurité. Les garder plus longtemps demande une autre offre ou un *log drain* (P-03 du
+[plan de correction](plan-de-correction.md#4-corrections-planifiées)).
 
 **Limites.** L'application ne limite pas elle-même le nombre de requêtes : elle s'appuie sur les
 limites de Supabase Auth pour la connexion et l'émission de jetons, et journalise leurs refus. Le
 journal permet de repérer une attaque par force brute (nombreux `auth.*.refused` depuis une même
 adresse) mais ne la bloque pas.
+
+### Données personnelles et RGPD
+
+La page publique `/confidentialite` dit aux utilisateurs ce qui est gardé, où, combien de temps, et
+leurs droits. Ce qu'elle tient de l'extérieur du code (responsable, durées des hébergeurs) est
+dans `lib/privacy.ts` : une seule modification met la page à jour.
+
+| Droit | Comment l'exercer | Code |
+| ----- | ----------------- | ---- |
+| Information (articles 13 et 14) | `/confidentialite`, liée depuis le panneau, la connexion et l'inscription | `app/confidentialite/page.tsx` |
+| Accès et portabilité (15 et 20) | `/compte`, « Exporter mes données » : la réponse de `GET /api/v1/sky` dans un fichier JSON | `components/account/ExportData.tsx`, `lib/export.ts` |
+| Effacement (17) | `/compte`, « Supprimer mon compte », confirmé par le mot de passe | `lib/services/account.ts`, `0005_delete_account.sql` |
+| Rectification (16), limitation (18), opposition (21) | Le ciel se modifie dans le site ; le reste par email au responsable | — |
+
+| Sous-traitant | Ce qu'il garde | Où | Durée |
+| ------------- | -------------- | -- | ----- |
+| Supabase (offre Free) | Comptes, sessions, ciels ; journaux de l'API et de la base | Paris | Jusqu'à la suppression du compte ; journaux : 1 jour. Pas de sauvegarde automatique |
+| Vercel (offre Hobby) | Journal de sécurité et journaux du site | Fonctions à Paris (`cdg1`, `vercel.json`) ; `proxy.ts` peut tourner dans une autre région | 1 heure |
+
+**Point ouvert.** L'accord de sous-traitance de Vercel (DPA, article 28 du RGPD) dit s'appliquer aux
+offres Pro et Enterprise ; l'offre Hobby n'y est pas citée (lu le 26 décembre 2026 sur
+https://vercel.com/legal/dpa). Le propriétaire du projet doit choisir : changer d'offre, obtenir
+une réponse écrite de Vercel, ou héberger ailleurs
+([deploiement.md §9](deploiement.md#9-héberger-ailleurs-que-sur-vercel)).
 
 ## 10. Vérifications
 
@@ -573,6 +632,10 @@ adresse) mais ne la bloque pas.
 | Migration `0004_token_scopes.sql` exécutée ; un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Projet Supabase, [`http/2-mauvais-role.http`](../http/2-mauvais-role.http) (2.3 et 2.10) | **À exécuter** |
 | Refus à la main sur la preview : sans jeton, mauvais rôle ou scope, objet d'un autre (deux comptes de test) | [`http/`](../http/README.md), VS Code et REST Client | **À exécuter** |
 | Les requêtes enregistrées dans `http/` obtiennent le résultat qu'elles annoncent ; le fichier 3 vise chaque opération protégée | `tests/security/http-requests.test.ts` | Automatique |
+| Suppression d'un compte : mot de passe vérifié, seul le compte du jeton supprimé, jeton `sky:read` refusé, migration absente → message et rien de supprimé, cookies effacés, événements sans email ni mot de passe | `tests/services/account.test.ts`, `tests/actions/account.test.ts` (base simulée) | Automatique |
+| Fonction `delete_account()` : anonyme et jeton `sky:read` refusés, lignes du compte effacées dans les 8 tables, compte voisin intact | Les 5 migrations jouées sur un PostgreSQL local (PGlite) avec une copie réduite du schéma `auth` | Constaté le 2026-12-26 ; ce n'est pas le Supabase du projet |
+| Migration `0005_delete_account.sql` exécutée ; un compte de test supprimé depuis `/compte`, absent ensuite de *Authentication → Users* et des tables | Projet Supabase, REC-26 du [cahier de recettes](cahier-de-recettes.md#43-comptes) | **À exécuter** |
+| Export : même contenu que `GET /api/v1/sky`, fichier incomplet signalé | `tests/export.test.ts`, `tests/components/Account.test.tsx` | Automatique |
 | Option *Secure password change* de Supabase Auth | Tableau de bord Supabase | **À vérifier** |
 | Journal : format, niveaux, absence de secrets, injection             | `tests/security/log.test.ts`, `tests/api.test.ts`, `tests/actions/auth.test.ts` | Automatique |
 | Point de rapport CSP : deux formats, limites                         | `tests/security/csp-report.test.ts`  | Automatique         |
