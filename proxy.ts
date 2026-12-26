@@ -21,10 +21,22 @@ function policyFor(pathname: string, nonce: string): string | null {
 }
 
 /**
+ * Where to send whoever asks for a page that is not meant for them, or null:
+ * signed-in users have no use for the sign-in pages, visitors have no account
+ * page. The pages of the account check the session again when they render.
+ */
+function redirectFor(pathname: string, signedIn: boolean): string | null {
+  if (!signedIn) return pathname === "/compte" ? "/login" : null;
+  if (pathname === "/login" || pathname === "/register") return "/";
+  return pathname === "/compte/supprime" ? "/compte" : null;
+}
+
+/**
  * Runs before every page and API route:
  * - gives each page a fresh CSP nonce (lib/security/csp.ts);
  * - refreshes the Supabase session cookie before the page renders;
- * - sends signed-in users away from the login and register pages.
+ * - sends signed-in users away from the login and register pages, and
+ *   visitors away from the account page (redirectFor).
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -53,10 +65,12 @@ export async function proxy(request: NextRequest) {
   }
 
   let response: NextResponse;
-  if (signedIn && (pathname === "/login" || pathname === "/register")) {
-    const home = request.nextUrl.clone();
-    home.pathname = "/";
-    response = NextResponse.redirect(home);
+  // Without Supabase there are no accounts to tell apart: every page shows.
+  const destination = env ? redirectFor(pathname, signedIn) : null;
+  if (destination) {
+    const target = request.nextUrl.clone();
+    target.pathname = destination;
+    response = NextResponse.redirect(target);
   } else {
     // Next.js finds the nonce in the request's policy and adds it to its scripts.
     const headers = new Headers(request.headers);
