@@ -20,6 +20,8 @@ import type { SignedIn } from "@/lib/services/session";
  * `as(user, { rowLevelSecurity: false })` turns the policies off for one
  * client, as if they had been dropped by mistake: the services must then still
  * touch only the user's rows, through their own `user_id` filters.
+ * - the function delete_account() of migration 0005, by `.rpc()`: it needs
+ *   sky:write, and deletes the caller's account with every row it owns.
  * It does not run cascades or CHECK constraints: the services leave those to
  * the database, and these tests do not exercise them.
  *
@@ -115,6 +117,12 @@ export const MULTIPLE_ROWS: DbError = {
   message: "JSON object requested, multiple rows returned",
 };
 
+/** What PostgREST answers when a function does not exist: its migration was not run. */
+export const MISSING_FUNCTION: DbError = {
+  code: "PGRST202",
+  message: "Could not find the function in the schema cache",
+};
+
 export class FakeDatabase {
   private readonly tables: Record<TableName, Row[]> = {
     domains: [],
@@ -129,6 +137,10 @@ export class FakeDatabase {
   readonly log: LoggedQuery[] = [];
   /** Sessions closed through the client's `auth`: whose, with which token (null: the cookie). */
   readonly signOuts: { userId: string; token: string | null; scope: string }[] = [];
+  /** Accounts deleted through delete_account(), in order. */
+  readonly deletedAccounts: string[] = [];
+  /** Error that the next call of a database function answers, if any. */
+  private rpcError: DbError | null = null;
   /** Error that Supabase Auth answers to the next sign-out, if any. */
   private signOutError: { status: number; message: string } | null = null;
 
@@ -153,6 +165,28 @@ export class FakeDatabase {
   failNextSignOut(error: { status: number; message: string }): this {
     this.signOutError = error;
     return this;
+  }
+
+  /** Makes the next call of a database function fail with `error` (migration not run, network down…). */
+  failNextRpc(error: DbError): this {
+    this.rpcError = error;
+    return this;
+  }
+
+  /** Runs a database function as `caller`: delete_account(), the only one the services call. */
+  private rpc(name: string, args: unknown, caller: Caller): Promise<Result> {
+    if (name !== "delete_account" || args !== undefined) {
+      throw new Error(`Fake Supabase: .rpc("${name}") with these arguments is not supported.`);
+    }
+    const error = this.rpcError ?? (caller.scopes.includes("sky:write") ? null : RLS_VIOLATION);
+    this.rpcError = null;
+    if (error) return Promise.resolve(failure(error));
+    // "on delete cascade" from auth.users: every table loses the rows of the account.
+    for (const table of Object.keys(this.tables) as TableName[]) {
+      this.tables[table] = this.tables[table].filter((row) => row.user_id !== caller.userId);
+    }
+    this.deletedAccounts.push(caller.userId);
+    return Promise.resolve({ data: null, error: null });
   }
 
   /** Records a sign-out, or answers the error set by failNextSignOut. */
@@ -183,6 +217,7 @@ export class FakeDatabase {
     const caller: Caller = { userId: user.id, scopes, sessionId, rowLevelSecurity };
     const client = {
       from: (table: TableName) => new FakeQuery(this, caller, table),
+      rpc: (name: string, args?: unknown) => this.rpc(name, args, caller),
       // Supabase Auth's sign-out: by the session of the client (cookie), or by a token.
       auth: {
         signOut: ({ scope = "global" }: { scope?: string } = {}) => this.signOut(user.id, null, scope),
