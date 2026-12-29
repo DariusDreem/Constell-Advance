@@ -158,7 +158,7 @@ qui en a besoin répond 503 tant qu'elle manque.
 | Les fonctions tournent à Paris | `curl -sI https://constell-advance.vercel.app/login`, en-tête `x-vercel-id` | Le dernier code de région est `cdg1` (constaté `iad1`, Washington, le 2026-12-25, avant `vercel.json`) | **À exécuter** |
 | La page de confidentialité est en ligne | Ouvrir `/confidentialite` sans être connecté | `200`, avec le responsable et les durées | **À exécuter** |
 | Un compte s'exporte puis se supprime | REC-25 et REC-26 du [cahier de recettes](cahier-de-recettes.md#43-comptes), avec un compte de test | Fichier JSON complet ; compte absent de Supabase | **À exécuter** |
-| Un compte se connecte | Se connecter sur le site | Le ciel du compte, pas celui de démonstration | **À exécuter** |
+| Un compte se connecte | Se connecter sur le site | Le ciel du compte, pas celui de démonstration | Déclaré par le propriétaire le 2026-12-29 (REC-21) |
 | Les événements de sécurité arrivent au journal | Vercel, **Logs**, filtre `security` | Des lignes JSON `auth.*`, `api.*` | **À exécuter** |
 
 Le 2026-12-16, la réponse de `/` en production portait

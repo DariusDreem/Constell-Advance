@@ -136,7 +136,7 @@ Ces parcours écrivent dans une base Supabase. Les automatiser demanderait un pr
 | N° | Parcours | Étapes | Résultat attendu | Résultat |
 | --- | --- | --- | --- | --- |
 | E2E-C01 | Inscription | `/register`, email et mot de passe de 8 caractères ou plus, « Inscription », puis lien de l'email de confirmation | Retour sur `/` connecté, ciel vide qui guide vers le premier domaine | À exécuter |
-| E2E-C02 | Connexion et déconnexion | `/login`, identifiants du compte, « Connexion » ; puis bouton « Déconnexion » du panneau | Ciel du compte affiché ; après déconnexion, retour au ciel de démonstration | À exécuter |
+| E2E-C02 | Connexion et déconnexion | `/login`, identifiants du compte, « Connexion » ; puis bouton « Déconnexion » du panneau | Ciel du compte affiché ; après déconnexion, retour au ciel de démonstration | Constaté en production (essai manuel déclaré par le propriétaire, le 29 décembre 2026 à 12 h 10) |
 | E2E-C03 | Identifiants refusés | `/login` avec un mauvais mot de passe | Message d'erreur affiché et annoncé (`role="alert"`), aucune session ouverte | À exécuter |
 | E2E-C04 | Domaines | Créer un domaine, le renommer, changer sa couleur, le monter ou le descendre (boutons du formulaire), recharger | Les changements sont toujours là après rechargement | À exécuter |
 | E2E-C05 | Paliers | Créer un palier, le modifier, saisir une progression, le valider, annuler la validation, le supprimer, en rechargeant entre chaque étape | Chaque état est conservé ; les paliers dépendants changent de statut | À exécuter |
