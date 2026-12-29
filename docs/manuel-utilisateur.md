@@ -146,6 +146,8 @@ Ce qui a été vérifié et ce qui reste à vérifier : [grille RGAA](grille-rga
 | Message | Cause | Que faire |
 | ------- | ----- | --------- |
 | « Ton email n'est pas encore confirmé : ouvre le lien reçu à l'inscription. » | Le lien de l'email n'a pas été ouvert | Ouvrir le lien, puis se reconnecter |
+| « Le site ne peut pas encore envoyer l'email de confirmation à cette adresse. … » | Le service d'email du site n'accepte pas cette adresse | Écrire au responsable du site (page **Confidentialité**) |
+| « Le site a envoyé trop d'emails en peu de temps. … » | La limite d'emails par heure est atteinte | Réessayer dans une heure |
 | « Ce palier est verrouillé : atteins d'abord ses prérequis. » | Un prérequis n'est pas atteint | Valider d'abord les paliers cités |
 | « Ces prérequis créeraient une boucle entre les paliers. » | A dépendrait de B qui dépend déjà de A | Retirer l'un des prérequis |
 | « Connexion perdue : la modification n'a pas été enregistrée. » | Le réseau a coupé pendant l'enregistrement | Le ciel est revenu à son état réel ; refaire la modification |

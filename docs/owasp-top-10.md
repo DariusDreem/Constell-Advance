@@ -290,7 +290,8 @@ refused business rule into a 409 »).
 | Retour du lien de confirmation sans paramètre de redirection : pas de redirection ouverte | `app/auth/callback/route.ts` |
 | JWT vérifié à chaque requête, session rafraîchie par le proxy | `proxy.ts`, `lib/supabase/server.ts` |
 | Cookies de session illisibles par JavaScript (`HttpOnly`) : un XSS ne peut pas voler le jeton de rafraîchissement | `lib/supabase/cookies.ts`, utilisé par `lib/supabase/server.ts` et `proxy.ts` |
-| Échecs et succès de connexion journalisés, sans email | `lib/security/log.ts` |
+| Échecs et succès de connexion, inscriptions refusées journalisés, sans email | `lib/security/log.ts` |
+| Inscription refusée parce que le compte existe déjà : même message général que pour une panne | `lib/actions/auth.ts` |
 
 **Tests** : `tests/actions/auth.test.ts`, `tests/security/session-cookies.test.ts` (attributs
 `Set-Cookie` à la connexion, à l'inscription, au rafraîchissement et à la déconnexion),
@@ -344,7 +345,7 @@ reçues du client.
 **Protections en place**
 
 - Journal des événements de sécurité en JSON, une ligne par événement, `"type":"security"` :
-  connexions réussies et refusées, jetons émis, refusés ou limités, requêtes sans session,
+  connexions réussies et refusées, inscriptions refusées, jetons émis, refusés ou limités, requêtes sans session,
   écritures venues d'un autre site, comptes supprimés, violations de la CSP (`lib/security/log.ts`, détail dans
   [securite-api.md §9](securite-api.md#9-journal-des-événements-de-sécurité)).
 - Format exploitable par un outil (JSON), valeurs encodées et coupées, sans secret.
