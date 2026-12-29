@@ -114,11 +114,23 @@ describe("/confidentialite", () => {
       "Ton compte",
       "Tes connexions",
       "Ton ciel",
+      "L'email de confirmation",
       "Le journal de sécurité",
       "Les journaux techniques de la base",
       "Supabase",
       "Vercel",
+      "Google (Gmail)",
     ]);
+  });
+
+  it("dit que supprimer le compte n'efface pas la copie de l'email de confirmation", () => {
+    // Act
+    render(<PrivacyPage />);
+
+    // Assert: Gmail keeps every email it sends, and the site has no access to it.
+    expect(screen.getByText(/reste dans la boîte d'envoi du site/)).toHaveTextContent(
+      "Supprimer ton compte ne l'efface pas : demande-le au responsable.",
+    );
   });
 
   it("donne la durée de chaque journal, et mène au compte et à la CNIL", () => {

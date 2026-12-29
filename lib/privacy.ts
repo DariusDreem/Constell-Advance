@@ -9,7 +9,7 @@
 export const CONTROLLER = { name: "Reungoat Nathan", email: "reungoat.nathan@gmail.com" };
 
 /** Last change of the page's content. */
-export const PRIVACY_UPDATED = { iso: "2026-12-26", label: "26 décembre 2026" };
+export const PRIVACY_UPDATED = { iso: "2026-12-29", label: "29 décembre 2026" };
 
 /** Runtime logs of Vercel's Hobby plan, where the security log is written (lib/security/log.ts). */
 export const VERCEL_LOGS_KEPT = "1 heure";
