@@ -10,12 +10,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Page publique « Confidentialité » (`/confidentialite`) : responsable, données gardées, raisons, durées, hébergeurs, cookies et droits ; liée depuis le panneau, la connexion et l'inscription. Ce qui vient de l'extérieur du code est dans `lib/privacy.ts`.
 - Page « Mon compte » (`/compte`) : « Exporter mes données » enregistre la réponse de `GET /api/v1/sky` dans un fichier JSON ; « Supprimer mon compte » efface le compte et tout son ciel, après vérification du mot de passe. La suppression demande la migration `supabase/migrations/0005_delete_account.sql`, à exécuter dans Supabase ; sans elle, le bouton l'annonce et rien n'est supprimé.
 - Événements `account.deleted` et `account.delete_refused` au journal de sécurité, sans email ni mot de passe.
-- Correction planifiée P-06 (droits des personnes, RGPD) et anomalie A-16 au plan de correction ; 6 scénarios de recette. L'export reste à vérifier en production.
+- Correction planifiée P-06 (droits des personnes, RGPD) et anomalie A-16 au plan de correction ; 6 scénarios de recette.
 - Environnement de test local : Supabase dans Docker (`npm run local:start`), site relié à lui (`npm run local:dev`), emails interceptés sur la machine. Il permet de jouer les parcours avec un compte avant de fusionner, ce que les previews Vercel, sans Supabase, ne permettent pas (`docs/environnement-local.md`).
 
 ### Modifié
 
-- Page « Confidentialité » : l'email de confirmation est envoyé par Gmail, qui en garde une copie même après la suppression du compte.
+- Page « Confidentialité » : l'email de confirmation est envoyé par Gmail, qui en garde une copie 30 jours au plus, même après la suppression du compte.
 - Fonctions de Vercel placées à Paris (`cdg1`) par `vercel.json`, près de la base Supabase.
 
 ### Corrigé

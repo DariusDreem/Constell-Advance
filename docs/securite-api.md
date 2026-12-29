@@ -601,7 +601,7 @@ dans `lib/privacy.ts` : une seule modification met la page à jour.
 | ------------- | -------------- | -- | ----- |
 | Supabase (offre Free) | Comptes, sessions, ciels ; journaux de l'API et de la base | Paris | Jusqu'à la suppression du compte ; journaux : 1 jour. Pas de sauvegarde automatique |
 | Vercel (offre Hobby) | Journal de sécurité et journaux du site | Fonctions à Paris (`cdg1`, `vercel.json`) ; `proxy.ts` peut tourner dans une autre région | 1 heure |
-| Google (compte Gmail créé pour le site) | Copie des emails de confirmation, avec l'adresse des inscrits | Google Ireland Limited ; traitement possible hors de l'Union européenne | Jusqu'à ce que le responsable les efface : **durée à fixer** |
+| Google (compte Gmail créé pour le site) | Copie des emails de confirmation, avec l'adresse des inscrits | Google Ireland Limited ; traitement possible hors de l'Union européenne | 30 jours au plus : le responsable vide à la main les messages envoyés et la corbeille |
 
 **Point ouvert.** L'accord de sous-traitance de Vercel (DPA, article 28 du RGPD) dit s'appliquer aux
 offres Pro et Enterprise ; l'offre Hobby n'y est pas citée (lu le 26 décembre 2026 sur

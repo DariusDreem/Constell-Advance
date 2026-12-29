@@ -159,7 +159,7 @@ qui en a besoin répond 503 tant qu'elle manque.
 | Le contrat publié est celui du dépôt | `curl https://constell-advance.vercel.app/api/v1/openapi.json` | Contient les chemins de `docs/openapi.json` | Constaté le 2026-12-16 (`/auth/logout` présent) |
 | Les fonctions tournent à Paris | `curl -s -D - -o /dev/null https://constell-advance.vercel.app/api/v1/sky`, en-tête `x-vercel-id` | Le dernier code de région est `cdg1` (constaté `iad1`, Washington, le 2026-12-25, avant `vercel.json`) | Constaté le 2026-12-29 : `cdg1::cdg1` |
 | La page de confidentialité est en ligne | Ouvrir `/confidentialite` sans être connecté | `200`, avec le responsable et les durées | Constaté le 2026-12-29 |
-| Un compte s'exporte puis se supprime | REC-25 et REC-26 du [cahier de recettes](cahier-de-recettes.md#43-comptes), avec un compte de test | Fichier JSON complet ; compte absent de Supabase | Suppression déclarée par le propriétaire, le 29 décembre 2026 après 17 h 18 ; export **à exécuter** |
+| Un compte s'exporte puis se supprime | REC-25 et REC-26 du [cahier de recettes](cahier-de-recettes.md#43-comptes), avec un compte de test | Fichier JSON complet ; compte absent de Supabase | Suppression déclarée par le propriétaire, le 29 décembre 2026 après 17 h 18 ; export déclaré réussi le même jour |
 | Un compte se connecte | Se connecter sur le site | Le ciel du compte, pas celui de démonstration | Déclaré par le propriétaire le 2026-12-29 (REC-21) |
 | Les événements de sécurité arrivent au journal | Vercel, **Logs**, filtre `security` | Des lignes JSON `auth.*`, `api.*` | **À exécuter** |
 
@@ -206,7 +206,7 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Supabase | Région de la base | Paris, donnée par le propriétaire en décembre 2026 |
 | Supabase | Offre, sauvegardes | Free, donnée par le propriétaire le 2026-12-26 : pas de sauvegarde automatique, journaux gardés 1 jour, projet mis en pause après une semaine sans activité |
 | Supabase | *Write audit logs to the database* | Désactivé, donné par le propriétaire le 2026-12-26. Activé, il garderait des adresses IP dans la base : la page `/confidentialite` devrait alors le dire |
-| Supabase | Envoi des emails (service de Supabase ou SMTP personnalisé) | SMTP personnalisé depuis le 2026-12-29, donné par le propriétaire : `smtp.gmail.com`, avec un compte Gmail créé pour le site et un mot de passe d'application (dans Supabase seulement, jamais dans le dépôt). Le service par défaut [n'écrit qu'aux membres de l'organisation](https://supabase.com/docs/guides/auth/auth-smtp), 2 emails par heure au plus (A-17). Changer de service demande de mettre à jour `/confidentialite` |
+| Supabase | Envoi des emails (service de Supabase ou SMTP personnalisé) | SMTP personnalisé depuis le 2026-12-29, donné par le propriétaire : `smtp.gmail.com`, avec un compte Gmail créé pour le site et un mot de passe d'application (dans Supabase seulement, jamais dans le dépôt). Le service par défaut [n'écrit qu'aux membres de l'organisation](https://supabase.com/docs/guides/auth/auth-smtp), 2 emails par heure au plus (A-17). Changer de service demande de mettre à jour `/confidentialite`. **À faire tous les 15 jours au plus** : vider les messages envoyés et la corbeille de ce compte, car la page promet 30 jours au plus |
 
 ## 9. Héberger ailleurs que sur Vercel
 

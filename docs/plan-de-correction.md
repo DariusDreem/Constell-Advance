@@ -86,8 +86,8 @@ P-01 à P-05 viennent de l'analyse OWASP. Elles ne corrigent pas un défaut cons
 elles ajoutent une protection. P-06 vient de la revue des données personnelles : le site en
 gardait sans dire lesquelles, ni permettre de les récupérer ou de les effacer.
 
-P-01 est corrigée depuis le 25 décembre 2026. P-06 est en ligne depuis le 29 décembre 2026 ; elle
-sera close quand l'export aura été vérifié en production. Les autres restent planifiées.
+P-01 est corrigée depuis le 25 décembre 2026. P-06 est en ligne et vérifiée en
+production depuis le 29 décembre 2026. Les autres restent planifiées.
 
 | N° | Priorité | Correction | Risque | Ce qu'elle demande | Vérification prévue | Statut |
 | -- | -------- | ---------- | ------ | ------------------ | ------------------- | ------ |
@@ -96,7 +96,7 @@ sera close quand l'export aura été vérifié en production. Les autres restent
 | P-03 | Moyenne | Alerte sur les événements `warn` du journal ; événement `auth.logout` | A09 | L'alerte est un réglage du compte Vercel (log drain ou alerte), à faire par le propriétaire. L'événement de déconnexion est du code, avec un effort faible | Test unitaire de l'événement ; alerte déclenchée à la main | Planifiée |
 | P-04 | Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Modifier `.github/workflows/` ; Dependabot sait tenir les SHA à jour | Exécution de la CI sur la pull request | Planifiée |
 | P-05 | Basse | Erreurs 500 de l'API au journal de sécurité (événement `api.error`, sans détail sensible) | A09, A10 | Code, avec un effort faible | Test unitaire de `lib/api/handler.ts` | Planifiée |
-| P-06 | Haute | Droits des personnes : page `/confidentialite`, export des données et suppression du compte sur `/compte`, fonctions de Vercel à Paris | RGPD, articles 13, 15, 17 et 20 | Code de la PR #36 ; `0005_delete_account.sql` exécutée par le propriétaire. Il lui reste à trancher le point ouvert sur le contrat de Vercel ([securite-api.md §9](securite-api.md#données-personnelles-et-rgpd)) | Tests unitaires, de composants, e2e et axe : REC-25 à REC-29 et REC-69 du [cahier de recettes](cahier-de-recettes.md#43-comptes). En production, le 29 décembre 2026 : page et région `cdg1` constatées, suppression d'un compte de test déclarée par le propriétaire ; export **à exécuter** | En ligne depuis le 29 décembre 2026 (PR #36) |
+| P-06 | Haute | Droits des personnes : page `/confidentialite`, export des données et suppression du compte sur `/compte`, fonctions de Vercel à Paris | RGPD, articles 13, 15, 17 et 20 | Code de la PR #36 ; `0005_delete_account.sql` exécutée par le propriétaire. Il lui reste à trancher les points ouverts sur les contrats de Vercel et de Google ([securite-api.md §9](securite-api.md#données-personnelles-et-rgpd)) | Tests unitaires, de composants, e2e et axe : REC-25 à REC-29 et REC-69 du [cahier de recettes](cahier-de-recettes.md#43-comptes). En production, le 29 décembre 2026 : page et région `cdg1` constatées, export, refus d'un mauvais mot de passe et suppression d'un compte de test déclarés réussis par le propriétaire | Corrigée, en ligne depuis le 29 décembre 2026 (PR #36) ; points ouverts : contrats de Vercel et de Google |
 
 Les vérifications **À exécuter** du cahier de recettes ne sont pas des corrections : elles
 deviennent des anomalies du registre seulement si leur résultat diffère de l'attendu.
