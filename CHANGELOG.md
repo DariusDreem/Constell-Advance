@@ -19,6 +19,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 ### Corrigé
 
 - Pages de connexion et d'inscription dans une fenêtre basse (zoom à 200 %, téléphone à l'horizontale) : elles défilent jusqu'en bas, au lieu d'être coupées (A-16).
+- Cookies de session illisibles par JavaScript (`HttpOnly`) et envoyés en HTTPS seulement en production (`Secure`) : `@supabase/ssr` les laissait lisibles, alors que le site n'a aucun client Supabase dans le navigateur. Les attributs sont définis une seule fois, dans `lib/supabase/cookies.ts`, pour les deux clients serveur ; `tests/security/session-cookies.test.ts` les lit dans les en-têtes `Set-Cookie` (P-01 du plan de correction ; OWASP A04, A07). La connexion et la déconnexion en production restent à vérifier (REC-21).
 
 ## [1.1.0] - 2026-12-16
 
