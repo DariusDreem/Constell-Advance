@@ -3,7 +3,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { AnimationToggle } from "@/components/motion/AnimationToggle";
-import { CONTROLLER, PRIVACY_UPDATED, SUPABASE_LOGS_KEPT, VERCEL_LOGS_KEPT } from "@/lib/privacy";
+import {
+  CONTROLLER,
+  PRIVACY_UPDATED,
+  SENT_EMAILS_KEPT,
+  SUPABASE_LOGS_KEPT,
+  VERCEL_LOGS_KEPT,
+} from "@/lib/privacy";
 
 export const metadata: Metadata = {
   title: "Confidentialité · Constellation",
@@ -61,8 +67,8 @@ export default function PrivacyPage() {
           </Kept>
           <Kept name="L&apos;email de confirmation">
             Une copie de l&apos;email envoyé à l&apos;inscription, avec ton adresse, reste dans la boîte d&apos;envoi
-            du site jusqu&apos;à ce que le responsable l&apos;efface. Supprimer ton compte ne l&apos;efface pas :
-            demande-le au responsable.
+            du site, {SENT_EMAILS_KEPT} au plus. Supprimer ton compte ne l&apos;efface pas plus tôt : pour cela, écris
+            au responsable.
           </Kept>
           <Kept name="Le journal de sécurité">
             Les connexions, les suppressions de compte et les requêtes refusées : date, adresse visitée, adresse IP et,
@@ -129,8 +135,7 @@ export default function PrivacyPage() {
             <li>
               <strong className="font-medium text-white">Les effacer</strong> : bouton « Supprimer mon compte » de la
               même page. L&apos;effacement est immédiat, et la base n&apos;a pas de sauvegarde automatique. Les
-              journaux s&apos;effacent ensuite selon les durées ci-dessus ; pour la copie de l&apos;email de confirmation,
-              écris au responsable.
+              journaux s&apos;effacent ensuite selon les durées ci-dessus, comme la copie de l&apos;email de confirmation.
             </li>
             <li>
               <strong className="font-medium text-white">Les corriger</strong> : ton ciel se modifie dans le site ;

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AccountPage, { metadata as accountMetadata } from "../../app/compte/page";
 import AccountDeletedPage, { metadata as deletedMetadata } from "../../app/compte/supprime/page";
 import PrivacyPage, { metadata as privacyMetadata } from "../../app/confidentialite/page";
-import { CONTROLLER, SUPABASE_LOGS_KEPT, VERCEL_LOGS_KEPT } from "../../lib/privacy";
+import { CONTROLLER, SENT_EMAILS_KEPT, SUPABASE_LOGS_KEPT, VERCEL_LOGS_KEPT } from "../../lib/privacy";
 import { ALICE } from "../helpers/sky-fixtures";
 
 /*
@@ -123,13 +123,13 @@ describe("/confidentialite", () => {
     ]);
   });
 
-  it("dit que supprimer le compte n'efface pas la copie de l'email de confirmation", () => {
+  it("dit combien de temps reste la copie de l'email de confirmation, même sans le compte", () => {
     // Act
     render(<PrivacyPage />);
 
     // Assert: Gmail keeps every email it sends, and the site has no access to it.
     expect(screen.getByText(/reste dans la boîte d'envoi du site/)).toHaveTextContent(
-      "Supprimer ton compte ne l'efface pas : demande-le au responsable.",
+      `${SENT_EMAILS_KEPT} au plus. Supprimer ton compte ne l'efface pas plus tôt`,
     );
   });
 

@@ -16,3 +16,6 @@ export const VERCEL_LOGS_KEPT = "1 heure";
 
 /** API and database logs of Supabase's Free plan. */
 export const SUPABASE_LOGS_KEPT = "1 jour";
+
+/** Copies of the confirmation emails in the site's Gmail account: its owner erases them by hand. */
+export const SENT_EMAILS_KEPT = "30 jours";
