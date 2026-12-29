@@ -3,7 +3,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { AnimationToggle } from "@/components/motion/AnimationToggle";
-import { CONTROLLER, PRIVACY_UPDATED, SUPABASE_LOGS_KEPT, VERCEL_LOGS_KEPT } from "@/lib/privacy";
+import {
+  CONTROLLER,
+  PRIVACY_UPDATED,
+  SENT_EMAILS_KEPT,
+  SUPABASE_LOGS_KEPT,
+  VERCEL_LOGS_KEPT,
+} from "@/lib/privacy";
 
 export const metadata: Metadata = {
   title: "Confidentialité · Constellation",
@@ -59,6 +65,11 @@ export default function PrivacyPage() {
             Tes centres, domaines et paliers : noms, descriptions, progression, dates et place dans le ciel. Ils sont
             gardés jusqu&apos;à ce que tu les supprimes, un par un ou avec ton compte.
           </Kept>
+          <Kept name="L&apos;email de confirmation">
+            Une copie de l&apos;email envoyé à l&apos;inscription, avec ton adresse, reste dans la boîte d&apos;envoi
+            du site, {SENT_EMAILS_KEPT} au plus. Supprimer ton compte ne l&apos;efface pas plus tôt : pour cela, écris
+            au responsable.
+          </Kept>
           <Kept name="Le journal de sécurité">
             Les connexions, les suppressions de compte et les requêtes refusées : date, adresse visitée, adresse IP et,
             s&apos;il est connu, identifiant du compte. Jamais ton email, ton mot de passe ni ton ciel. Il sert à
@@ -72,8 +83,7 @@ export default function PrivacyPage() {
 
         <Section title="Où sont tes données">
           <Kept name="Supabase">
-            Garde les comptes et les ciels, dans une base située à Paris, et envoie l&apos;email de confirmation.
-            Société établie à Singapour :{" "}
+            Garde les comptes et les ciels, dans une base située à Paris. Société établie à Singapour :{" "}
             <Anchor href="https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq">
               où Supabase traite les données
             </Anchor>
@@ -84,14 +94,19 @@ export default function PrivacyPage() {
             code exécuté avant chaque page peut tourner dans une autre région. Société établie aux États-Unis :{" "}
             <Anchor href="https://vercel.com/legal/privacy-policy">confidentialité chez Vercel</Anchor>.
           </Kept>
+          <Kept name="Google (Gmail)">
+            Envoie l&apos;email de confirmation, depuis une adresse créée pour le site, et reçoit donc ton adresse.
+            Société établie en Irlande, qui peut aussi traiter des données hors de l&apos;Union européenne :{" "}
+            <Anchor href="https://policies.google.com/privacy?hl=fr">confidentialité chez Google</Anchor>.
+          </Kept>
           <p>
-            Ces deux sociétés sont hors de l&apos;Union européenne. Elles encadrent les transferts par les clauses
+            Supabase et Vercel sont hors de l&apos;Union européenne. Elles encadrent les transferts par les clauses
             contractuelles types de la Commission européenne (Supabase) et par le cadre de protection des données
             UE-États-Unis (Vercel).
           </p>
           <p>
             Le responsable du site a accès à la base pour l&apos;administrer. Les autres utilisateurs ne voient jamais
-            ton ciel. Tes données ne sont ni vendues, ni transmises à d&apos;autres que ces hébergeurs.
+            ton ciel. Tes données ne sont ni vendues, ni transmises à d&apos;autres que ces trois sociétés.
           </p>
           <p>
             Une seule page charge des fichiers d&apos;un autre site : la documentation de l&apos;API, qui les demande à
@@ -120,7 +135,7 @@ export default function PrivacyPage() {
             <li>
               <strong className="font-medium text-white">Les effacer</strong> : bouton « Supprimer mon compte » de la
               même page. L&apos;effacement est immédiat, et la base n&apos;a pas de sauvegarde automatique. Les
-              journaux s&apos;effacent ensuite selon les durées ci-dessus.
+              journaux s&apos;effacent ensuite selon les durées ci-dessus, comme la copie de l&apos;email de confirmation.
             </li>
             <li>
               <strong className="font-medium text-white">Les corriger</strong> : ton ciel se modifie dans le site ;

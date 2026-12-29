@@ -601,12 +601,17 @@ dans `lib/privacy.ts` : une seule modification met la page à jour.
 | ------------- | -------------- | -- | ----- |
 | Supabase (offre Free) | Comptes, sessions, ciels ; journaux de l'API et de la base | Paris | Jusqu'à la suppression du compte ; journaux : 1 jour. Pas de sauvegarde automatique |
 | Vercel (offre Hobby) | Journal de sécurité et journaux du site | Fonctions à Paris (`cdg1`, `vercel.json`) ; `proxy.ts` peut tourner dans une autre région | 1 heure |
+| Google (compte Gmail créé pour le site) | Copie des emails de confirmation, avec l'adresse des inscrits | Google Ireland Limited ; traitement possible hors de l'Union européenne | 30 jours au plus : le responsable vide à la main les messages envoyés et la corbeille |
 
 **Point ouvert.** L'accord de sous-traitance de Vercel (DPA, article 28 du RGPD) dit s'appliquer aux
 offres Pro et Enterprise ; l'offre Hobby n'y est pas citée (lu le 26 décembre 2026 sur
 https://vercel.com/legal/dpa). Le propriétaire du projet doit choisir : changer d'offre, obtenir
 une réponse écrite de Vercel, ou héberger ailleurs
 ([deploiement.md §9](deploiement.md#9-héberger-ailleurs-que-sur-vercel)).
+
+La même question se pose pour Gmail : c'est un service grand public, dont Google se dit responsable
+du traitement (lu le 29 décembre 2026 sur https://policies.google.com/privacy?hl=fr), et non un
+sous-traitant lié par un contrat. Un service d'envoi professionnel, avec un nom de domaine, le réglerait.
 
 ## 10. Vérifications
 
@@ -635,7 +640,7 @@ une réponse écrite de Vercel, ou héberger ailleurs
 | Les requêtes enregistrées dans `http/` obtiennent le résultat qu'elles annoncent ; le fichier 3 vise chaque opération protégée | `tests/security/http-requests.test.ts` | Automatique |
 | Suppression d'un compte : mot de passe vérifié, seul le compte du jeton supprimé, jeton `sky:read` refusé, migration absente → message et rien de supprimé, cookies effacés, événements sans email ni mot de passe | `tests/services/account.test.ts`, `tests/actions/account.test.ts` (base simulée) | Automatique |
 | Fonction `delete_account()` : anonyme et jeton `sky:read` refusés, lignes du compte effacées dans les 8 tables, compte voisin intact | Les 5 migrations jouées sur un PostgreSQL local (PGlite) avec une copie réduite du schéma `auth` | Constaté le 2026-12-26 ; ce n'est pas le Supabase du projet |
-| Migration `0005_delete_account.sql` exécutée ; un compte de test supprimé depuis `/compte`, absent ensuite de *Authentication → Users* et des tables | Projet Supabase, REC-26 du [cahier de recettes](cahier-de-recettes.md#43-comptes) | **À exécuter** |
+| Migration `0005_delete_account.sql` exécutée ; un compte de test supprimé depuis `/compte`, absent ensuite de *Authentication → Users* et des tables | Projet Supabase, REC-26 du [cahier de recettes](cahier-de-recettes.md#43-comptes) | Suppression déclarée par le propriétaire, le 29 décembre 2026 après 17 h 18 ; absence dans les tables **à vérifier** |
 | Export : même contenu que `GET /api/v1/sky`, fichier incomplet signalé | `tests/export.test.ts`, `tests/components/Account.test.tsx` | Automatique |
 | Option *Secure password change* de Supabase Auth | Tableau de bord Supabase | **À vérifier** |
 | Journal : format, niveaux, absence de secrets, injection             | `tests/security/log.test.ts`, `tests/api.test.ts`, `tests/actions/auth.test.ts` | Automatique |
