@@ -37,6 +37,7 @@ prérequis sont atteints, comme dans un arbre de compétences.
 | -------- | ------- |
 | [Architecture](docs/architecture.md) | Services, couches du code, trajet d'une requête, modèle de données, choix techniques (schémas Mermaid) |
 | [Manuel de déploiement](docs/deploiement.md) | Base Supabase, réglages d'authentification, projet Vercel, vérifications, retour arrière |
+| [Environnement de test local](docs/environnement-local.md) | Supabase dans Docker, pour jouer les parcours avec un compte sans toucher à la production |
 | [Manuel d'utilisation](docs/manuel-utilisateur.md) | Le site pas à pas, le clavier, les messages, et l'API pour les développeurs |
 | [Manuel de mise à jour](docs/mise-a-jour.md) | Livrer une modification, dépendances, Next.js, migrations, contrat de l'API, versions |
 | [CI/CD](docs/ci-cd.md) | Jobs de la CI, règles qui protègent `main`, CodeQL, Dependabot, déploiement par Vercel |
@@ -62,6 +63,10 @@ tout fonctionne, mais rien n'est enregistré. La documentation de l'API est sur
 http://localhost:3000/api/docs.
 
 ## Activer les comptes (Supabase)
+
+Pour essayer les comptes sans projet Supabase, avec Docker : `npm run local:start`, puis
+`npm run local:dev` ([environnement de test local](docs/environnement-local.md)). Pour relier le
+site à un projet hébergé :
 
 1. Crée un projet sur https://supabase.com (offre gratuite).
 2. Dans le projet, ouvre **SQL Editor**, colle le contenu de
@@ -99,6 +104,8 @@ jeton limité à la lecture tant que `0004` ne l'a pas été (**503**).
 | `npm run test:e2e`      | Tests de bout en bout et audit axe, site compilé, en démonstration (Playwright) |
 | `npm run lint:openapi`  | Valide le contrat `docs/openapi.json` (Redocly, règles strictes)              |
 | `npm run openapi:update`| Régénère `docs/openapi.json` après une modification de l'API                  |
+| `npm run local:start`   | Démarre un Supabase local dans Docker ; `local:stop` l'arrête, `local:reset` vide sa base |
+| `npm run local:dev`     | Serveur de développement relié au Supabase local              |
 
 Avant le premier `npm run test:e2e`, `npx playwright install chromium` télécharge le navigateur de
 test. Ce que couvrent ces tests, et les parcours avec compte qui restent manuels :

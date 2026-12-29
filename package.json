@@ -12,7 +12,11 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "lint:openapi": "redocly lint docs/openapi.json",
-    "openapi:update": "vitest run tests/openapi.test.ts --update"
+    "openapi:update": "vitest run tests/openapi.test.ts --update",
+    "local:start": "node scripts/supabase-local.mjs start",
+    "local:dev": "node scripts/supabase-local.mjs dev",
+    "local:reset": "node scripts/supabase-local.mjs reset",
+    "local:stop": "node scripts/supabase-local.mjs stop"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

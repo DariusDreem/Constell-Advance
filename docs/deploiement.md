@@ -91,7 +91,7 @@ Dans **Authentication** :
 | Réglage | Valeur attendue | Pourquoi |
 | ------- | --------------- | -------- |
 | *URL Configuration → Site URL* | L'adresse de production | Adresse par défaut des emails de Supabase |
-| *URL Configuration → Redirect URLs* | `https://<domaine>/auth/callback`, `http://localhost:3000/auth/callback`, et l'adresse des previews si on veut s'inscrire depuis une preview | L'inscription demande à Supabase de revenir sur `<origine>/auth/callback` (`lib/actions/auth.ts`), qui ouvre la session (`app/auth/callback/route.ts`) |
+| *URL Configuration → Redirect URLs* | `https://<domaine>/auth/callback`, `http://localhost:3000/auth/callback`, et l'adresse des previews si on les relie à un projet Supabase (ce n'est pas le cas aujourd'hui) | L'inscription demande à Supabase de revenir sur `<origine>/auth/callback` (`lib/actions/auth.ts`), qui ouvre la session (`app/auth/callback/route.ts`) |
 | Confirmation de l'email | Activée | Le site attend ce cas : « Ton email n'est pas encore confirmé… » |
 | *JWT Keys* : clé de signature | Clé asymétrique **ECC (P-256)** en service | Le serveur n'accepte que l'algorithme `ES256` (`lib/supabase/jwt.ts`) |
 | *Access token expiry* | **3 600 secondes au plus** | Le serveur refuse un jeton émis pour plus d'une heure (`MAX_TOKEN_LIFETIME`) |
@@ -110,7 +110,9 @@ répond 503 plutôt que d'accepter un jeton sans le vérifier.
 1. Sur Vercel, **Add New → Project**, puis importer le dépôt GitHub. Vercel reconnaît Next.js et
    utilise `npm run build`.
 2. Dans **Settings → Environment Variables**, ajouter les deux variables de la
-   [section 1](#1-prérequis) pour **Production** et pour **Preview**.
+   [section 1](#1-prérequis) pour **Production** seulement. Une preview reliée à la base de
+   production laisserait du code pas encore relu y écrire : sans variable, elle reste en
+   démonstration, et les comptes s'essaient sur le [Supabase local](environnement-local.md).
 3. Vérifier que la branche de production est `main` (**Settings → Git**).
 4. Garder la protection des previews (**Settings → Deployment Protection**) : une preview n'est
    alors ouverte qu'aux membres de l'équipe Vercel.
@@ -188,7 +190,7 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Service | Réglage | Valeur du projet |
 | ------- | ------- | ---------------- |
 | Vercel | Branche de production | **À relever** (constaté : `main` déploie en production) |
-| Vercel | Variables définies pour Production et pour Preview | **À relever** |
+| Vercel | Variables définies pour Production et pour Preview | Production : oui (les comptes y fonctionnent). Preview : aucune, donné par le propriétaire le 2026-12-29 ; les parcours avec compte se jouent sur le [Supabase local](environnement-local.md) |
 | Vercel | Protection des previews (*Deployment Protection*) | **À relever** (constaté : previews protégées par l'authentification Vercel) |
 | Vercel | Offre | Hobby (gratuite), donnée par le propriétaire en décembre 2026 : journaux gardés 1 heure |
 | Vercel | Région des fonctions | `cdg1` (Paris), dans `vercel.json` ; à constater en production ([section 6](#6-vérifier-après-un-déploiement)) |
@@ -196,6 +198,7 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Vercel | Domaines du projet | **À relever** (adresse de production connue : `constell-advance.vercel.app`) |
 | Supabase | *Site URL* et *Redirect URLs* | **À relever** |
 | Supabase | Confirmation de l'email | **À relever** |
+| Supabase | Confirmation des téléphones (fournisseur *Phone*) | **À relever**. Désactivée, elle change la réponse à une inscription avec une adresse déjà prise : Supabase renvoie `user_already_exists`, au lieu de cacher que le compte existe (constaté sur le Supabase local le 2026-12-29). Le site répond la même chose dans les deux cas (A-18), mais Supabase peut aussi être appelé directement |
 | Supabase | Clé de signature des JWT | ECC P-256, relevé par le propriétaire le 2026-12-11 |
 | Supabase | *Access token expiry* | **À relever** (3 600 s au plus exigé) |
 | Supabase | Politique de mot de passe | **À relever** |

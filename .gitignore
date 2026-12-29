@@ -49,3 +49,8 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Supabase CLI (local test environment)
+/supabase/.temp/
+/supabase/.branches/
+/supabase/signing_keys.json

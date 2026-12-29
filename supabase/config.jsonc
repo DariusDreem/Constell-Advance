@@ -1,0 +1,40 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Supabase on this machine, in Docker: the test environment for everything
+  // that needs an account (docs/environnement-local.md). Started by
+  // scripts/supabase-local.mjs; it never reaches the hosted project.
+  // A setting left out keeps the default of the Supabase CLI:
+  // https://supabase.com/docs/guides/local-development/cli/config
+  "project_id": "constellation",
+
+  "api": { "port": 54321 },
+
+  // The migrations of supabase/migrations/ are played at the first start.
+  "db": { "port": 54322, "major_version": 17, "seed": { "enabled": false } },
+
+  // The dashboard: http://localhost:54323
+  "studio": { "port": 54323 },
+
+  // Every email stops here, whoever it is for: http://localhost:54324
+  "local_smtp": { "port": 54324 },
+
+  // Same settings as the hosted project must have (docs/deploiement.md, section 3).
+  "auth": {
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": ["http://localhost:3000/auth/callback"],
+    // The server refuses a token issued for more than one hour (lib/supabase/jwt.ts).
+    "jwt_expiry": 3600,
+    "minimum_password_length": 8,
+    "email": { "enable_confirmations": true },
+    // Phones are not used, but with their confirmation off, Supabase answers
+    // "user_already_exists" to a sign-up with a known email: the form would
+    // then tell which accounts exist.
+    "sms": { "enable_confirmations": true }
+  },
+
+  // Not used by the site: left out to spare memory.
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}

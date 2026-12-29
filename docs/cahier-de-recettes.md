@@ -38,7 +38,8 @@ obtenu.
 | ------------- | --------------- | --------------- |
 | Tests unitaires et de composants | Node 22 ; jsdom pour les composants React ; base Supabase simulée en mémoire (`tests/helpers/fake-supabase.ts`) | Règles métier, services, API, sécurité, composants |
 | Site compilé en local | `next build` puis `next start`, en mode démonstration (variables Supabase vidées), dans Chromium piloté par Playwright | Parcours sans compte, audit axe, Content-Security-Policy |
-| Preview Vercel | Un déploiement par pull request, protégé par l'authentification Vercel | Vérification du déploiement (statut « Vercel » de la PR) |
+| Site relié à un Supabase local | `npm run local:dev`, avec Supabase dans Docker et les migrations du dépôt ([environnement-local.md](environnement-local.md)) | Parcours avec compte, avant de fusionner |
+| Preview Vercel | Un déploiement par pull request, protégé par l'authentification Vercel | Vérification du déploiement (statut « Vercel » de la PR) et de l'affichage ; aucun Supabase n'y est relié, donc aucun parcours avec compte |
 | Production | https://constell-advance.vercel.app, publique, avec le projet Supabase réel | Refus de l'API sans compte ; parcours avec compte (à exécuter) |
 
 **Hors périmètre de cette recette**, faute d'outil ou d'accès :
@@ -203,6 +204,11 @@ suppression, jeton réel, scopes en base, isolement de deux comptes.
 Les tests unitaires vérifient ces règles sur une base simulée, et la row level security est
 écrite dans les migrations. Seul un passage sur le projet Supabase réel montre qu'elles s'y
 appliquent.
+
+Le 29 décembre 2026, inscription, connexion, isolement de deux comptes, jeton réel, scopes en base,
+export et suppression ont réussi sur un [Supabase local](environnement-local.md), avec les
+migrations du dépôt ([détail](tests-de-bout-en-bout.md#parcours-qui-demandent-un-compte-non-automatisés)).
+Cela ne remplace pas leur passage en production, qui reste compté ci-dessus.
 
 ## 6. Rejouer la recette
 
