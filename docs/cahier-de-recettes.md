@@ -7,7 +7,7 @@ obtenu.
 
 - **Version recettée** : branche `docs/recette`, partie de `main` au commit `6f83380`, avec les
   corrections D1 à D5 de ce lot.
-- **Date** : 11 décembre 2026 ; mise à jour le 29 décembre 2026 sur `feat/rgpd` ([bilan](#5-bilan)).
+- **Date** : 11 décembre 2026 ; mise à jour le 29 décembre 2026 ([bilan](#5-bilan)).
 - **Légende des résultats** :
   - **Réussi** : le test automatique passe.
   - **Constaté** : le scénario a été joué à la main, à la date indiquée, et donne le résultat
@@ -61,7 +61,7 @@ obtenu.
 | Audit RGAA manuel | Inspection du DOM et de l'arbre d'accessibilité | [grille-rgaa.md](grille-rgaa.md) | 106 critères | Non |
 | Parcours avec un compte | À la main, sur la production | E2E-C01 à E2E-C12 ([tests-de-bout-en-bout.md](tests-de-bout-en-bout.md#parcours-qui-demandent-un-compte-non-automatisés)) | 12 parcours | Non |
 
-Les tests unitaires et de composants comptent 1 026 tests, dans 59 fichiers. Ils couvrent 97,65 %
+Les tests unitaires et de composants comptent 1 030 tests, dans 60 fichiers. Ils couvrent 97,65 %
 des lignes du code applicatif (`app/`, `components/`, `lib/`, `proxy.ts`). Le seuil exigé par
 `vitest.config.mts` est de 80 %.
 
@@ -119,13 +119,13 @@ Ces règles sont vérifiées par le serveur, que l'écriture vienne du site ou d
 
 | N° | Scénario | Résultat attendu | Vérifié par | Résultat |
 | -- | -------- | ---------------- | ----------- | -------- |
-| REC-20 | S'inscrire, puis suivre le lien de l'email (E2E-C01) | Retour sur `/` connecté, ciel vide qui guide vers le premier domaine | À la main, en production | **En échec** (essai déclaré par le propriétaire, le 29 décembre 2026) : une erreur s'affiche à l'inscription (anomalie A-17) ; à rejouer |
+| REC-20 | S'inscrire, puis suivre le lien de l'email (E2E-C01) | Retour sur `/` connecté, ciel vide qui guide vers le premier domaine | À la main, en production | **Constaté** (production, déclaré par le propriétaire, le 29 décembre 2026 après 17 h 18, une fois l'envoi des emails réglé) ; en échec plus tôt ce jour-là (anomalie A-17) |
 | REC-21 | Se connecter, puis se déconnecter (E2E-C02) | Ciel du compte affiché ; après la déconnexion, retour au ciel de démonstration | `tests/actions/auth.test.ts` ; à la main en production | Réussi (unitaire) ; **Constaté** (production, essai manuel déclaré par le propriétaire, le 29 décembre 2026 à 12 h 10) |
 | REC-22 | Se connecter avec un mauvais mot de passe (E2E-C03) | Message d'erreur annoncé (`role="alert"`), aucune session | `tests/actions/auth.test.ts`, `tests/components/AuthForm.test.tsx` ; à la main | Réussi (unitaire) ; **À exécuter** (production) |
 | REC-23 | Choisir un mot de passe de plus de 72 octets (37 « é ») | Refus avant tout appel à Supabase : bcrypt ignorerait la suite | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Réussi |
 | REC-24 | Ouvrir `/login` sur un site sans Supabase | Message « Supabase n'est pas encore configuré… », bouton « Connexion » désactivé | `e2e/parcours.spec.ts` | Réussi |
 | REC-25 | Exporter ses données depuis « Mon compte » (E2E-C11) | Fichier `constellation-AAAA-MM-JJ.json` avec l'email et tout le ciel, annoncé (`role="status"`) | `tests/components/Account.test.tsx`, `tests/export.test.ts` ; à la main en production | Réussi (unitaire) ; **À exécuter** (production) |
-| REC-26 | Supprimer son compte avec son mot de passe (E2E-C12) | Compte et ciel effacés, session fermée, page « Ton compte est supprimé » ; la connexion ne marche plus | `tests/services/account.test.ts`, `tests/actions/account.test.ts` ; à la main en production, après la migration `0005` | Réussi (unitaire) ; **À exécuter** (production) |
+| REC-26 | Supprimer son compte avec son mot de passe (E2E-C12) | Compte et ciel effacés, session fermée, page « Ton compte est supprimé » ; la connexion ne marche plus | `tests/services/account.test.ts`, `tests/actions/account.test.ts` ; à la main en production, après la migration `0005` | Réussi (unitaire) ; **Constaté** (production, déclaré par le propriétaire, le 29 décembre 2026 après 17 h 18) |
 | REC-27 | Supprimer son compte avec un mauvais mot de passe | « Mot de passe incorrect : rien n'a été supprimé. », compte intact | `tests/services/account.test.ts`, `tests/components/Account.test.tsx` ; à la main en production | Réussi (unitaire) ; **À exécuter** (production) |
 | REC-28 | Ouvrir la page de confidentialité depuis le ciel, sans compte | Responsable, données, durées, hébergeurs et droits ; la page défile jusqu'en bas | `e2e/parcours.spec.ts`, `tests/components/AccountPages.test.tsx` | Réussi |
 | REC-29 | Ouvrir `/compte` sans être connecté | Redirigé vers `/login` | `tests/security/proxy.test.ts`, `tests/components/AccountPages.test.tsx` | Réussi |
@@ -184,23 +184,23 @@ Leurs règles sont déjà vérifiées par les tests unitaires, sur une base simu
 
 ## 5. Bilan
 
-Le 29 décembre 2026, sur la branche `fix/sign-up-errors`, pour les 49 scénarios du cahier (43 le 11
+Le 29 décembre 2026, sur la branche `docs/email-provider`, pour les 49 scénarios du cahier (43 le 11
 décembre ; REC-25 à REC-29 et REC-69 ajoutés avec les droits des personnes, P-06) :
 
 | Résultat | Scénarios |
 | -------- | --------- |
 | Réussi par un test automatique | 41 : REC-01 à REC-06, REC-10 à REC-15, REC-21 à REC-29, REC-40 à REC-46, REC-50 à REC-53, REC-60 à REC-67, REC-69 |
-| Constaté en production | 3 : REC-21 (connexion et déconnexion, déclaré par le propriétaire), REC-42 et REC-43 (refus sans compte) |
-| À exécuter | 14 : REC-22, REC-25, REC-26, REC-27 et REC-40 en production, REC-30 à REC-35, REC-44 et REC-45 en production, REC-68 |
-| En échec | 1 : REC-20 (inscription en production, anomalie A-17) |
+| Constaté en production | 5 : REC-20, REC-21 et REC-26 (inscription, connexion et déconnexion, suppression du compte, déclarés par le propriétaire), REC-42 et REC-43 (refus sans compte) |
+| À exécuter | 13 : REC-22, REC-25, REC-27 et REC-40 en production, REC-30 à REC-35, REC-44 et REC-45 en production, REC-68 |
+| En échec | Aucun ; REC-20 a échoué le 29 décembre 2026, puis réussi le même jour (anomalie A-17) |
 
 Certains scénarios comptent dans plusieurs lignes : réussis en test automatique, ils restent à
 jouer en production. Les anomalies trouvées et leur correction sont dans le
 [plan de correction](plan-de-correction.md#3-registre-des-anomalies).
 
-**Ce que la recette ne prouve pas encore.** Sauf la connexion et la déconnexion (REC-21), les
-scénarios avec un compte réel restent à jouer : inscription, données d'un compte, export et
-suppression, jeton réel, scopes en base, isolement de deux comptes.
+**Ce que la recette ne prouve pas encore.** Sauf l'inscription, la connexion, la
+déconnexion et la suppression (REC-20, REC-21, REC-26), les scénarios avec un compte réel restent à
+jouer : données d'un compte, export, jeton réel, scopes en base, isolement de deux comptes.
 Les tests unitaires vérifient ces règles sur une base simulée, et la row level security est
 écrite dans les migrations. Seul un passage sur le projet Supabase réel montre qu'elles s'y
 appliquent.
@@ -208,7 +208,7 @@ appliquent.
 Le 29 décembre 2026, inscription, connexion, isolement de deux comptes, jeton réel, scopes en base,
 export et suppression ont réussi sur un [Supabase local](environnement-local.md), avec les
 migrations du dépôt ([détail](tests-de-bout-en-bout.md#parcours-qui-demandent-un-compte-non-automatisés)).
-Cela ne remplace pas leur passage en production, qui reste compté ci-dessus.
+Cela ne remplace pas leur passage en production, compté ci-dessus.
 
 ## 6. Rejouer la recette
 

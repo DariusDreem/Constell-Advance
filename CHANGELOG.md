@@ -10,16 +10,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 - Page publique « Confidentialité » (`/confidentialite`) : responsable, données gardées, raisons, durées, hébergeurs, cookies et droits ; liée depuis le panneau, la connexion et l'inscription. Ce qui vient de l'extérieur du code est dans `lib/privacy.ts`.
 - Page « Mon compte » (`/compte`) : « Exporter mes données » enregistre la réponse de `GET /api/v1/sky` dans un fichier JSON ; « Supprimer mon compte » efface le compte et tout son ciel, après vérification du mot de passe. La suppression demande la migration `supabase/migrations/0005_delete_account.sql`, à exécuter dans Supabase ; sans elle, le bouton l'annonce et rien n'est supprimé.
 - Événements `account.deleted` et `account.delete_refused` au journal de sécurité, sans email ni mot de passe.
-- Correction planifiée P-06 (droits des personnes, RGPD) et anomalie A-16 au plan de correction ; 6 scénarios de recette. L'export, la suppression et la région restent à vérifier en production.
+- Correction planifiée P-06 (droits des personnes, RGPD) et anomalie A-16 au plan de correction ; 6 scénarios de recette. L'export reste à vérifier en production.
 - Environnement de test local : Supabase dans Docker (`npm run local:start`), site relié à lui (`npm run local:dev`), emails interceptés sur la machine. Il permet de jouer les parcours avec un compte avant de fusionner, ce que les previews Vercel, sans Supabase, ne permettent pas (`docs/environnement-local.md`).
 
 ### Modifié
 
+- Page « Confidentialité » : l'email de confirmation est envoyé par Gmail, qui en garde une copie même après la suppression du compte.
 - Fonctions de Vercel placées à Paris (`cdg1`) par `vercel.json`, près de la base Supabase.
 
 ### Corrigé
 
-- Inscription refusée par Supabase : le site dit pourquoi (adresse non autorisée, trop d'emails envoyés, trop de tentatives, adresse refusée, mot de passe trop faible, inscriptions fermées) au lieu d'un seul message vague, et l'événement `auth.signup.refused` en garde la raison au journal de sécurité, sans l'email. L'inscription donne la même réponse pour une adresse nouvelle et pour une adresse qui a déjà un compte, quels que soient les réglages de Supabase : le formulaire ne révèle plus quels comptes existent (A-18). La cause du refus constaté en production le 29 décembre 2026 reste à confirmer dans Supabase (A-17).
+- Inscription refusée par Supabase : le site dit pourquoi (adresse non autorisée, trop d'emails envoyés, trop de tentatives, adresse refusée, mot de passe trop faible, inscriptions fermées) au lieu d'un seul message vague, et l'événement `auth.signup.refused` en garde la raison au journal de sécurité, sans l'email. L'inscription donne la même réponse pour une adresse nouvelle et pour une adresse qui a déjà un compte, quels que soient les réglages de Supabase : le formulaire ne révèle plus quels comptes existent (A-18). En production, le service d'email par défaut de Supabase bloquait l'envoi ; un SMTP personnalisé, réglé dans Supabase, l'a débloqué (A-17).
 - Pages de connexion et d'inscription dans une fenêtre basse (zoom à 200 %, téléphone à l'horizontale) : elles défilent jusqu'en bas, au lieu d'être coupées (A-16).
 - Cookies de session illisibles par JavaScript (`HttpOnly`) et envoyés en HTTPS seulement en production (`Secure`) : `@supabase/ssr` les laissait lisibles, alors que le site n'a aucun client Supabase dans le navigateur. Les attributs sont définis une seule fois, dans `lib/supabase/cookies.ts`, pour les deux clients serveur ; `tests/security/session-cookies.test.ts` les lit dans les en-têtes `Set-Cookie` (P-01 du plan de correction ; OWASP A04, A07). Connexion et déconnexion faites à la main en production le 29 décembre 2026, d'après le propriétaire (REC-21).
 
