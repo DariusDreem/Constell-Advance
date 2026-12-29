@@ -394,7 +394,7 @@ main dans le cookie) reçoit « Cette session ne permet que la lecture… » et 
 | Méthode | Point d'entrée | Accès | Scope | Règle de propriété | Visiteur | Propriétaire | Autre utilisateur |
 | ------- | -------------- | ----- | ----- | ------------------ | -------- | ------------ | ----------------- |
 | Action | `signIn` | Public | — | Supabase Auth ; même message pour un email inconnu et un mauvais mot de passe | Session ouverte avec de bons identifiants, sinon « Email ou mot de passe incorrect. » | idem | N'ouvre une session que sur un compte dont il a le mot de passe |
-| Action | `signUp` | Public | — | Supabase Auth ; le compte ne s'ouvre qu'après confirmation de l'email | Compte créé, à confirmer par email | idem (un autre compte) | Avec l'email d'un compte existant : même réponse, aucun accès à ce compte (si la confirmation d'email est active dans Supabase) |
+| Action | `signUp` | Public | — | Supabase Auth ; le compte ne s'ouvre qu'après confirmation de l'email | Compte créé, à confirmer par email ; sinon la raison du refus. « Regarde tes emails… » que l'adresse soit nouvelle ou déjà prise | idem (un autre compte) | Avec l'email d'un compte existant : même réponse, aucun accès à ce compte (si la confirmation d'email est active dans Supabase) |
 | Action | `signOut` | Session | — | Révoque les jetons de rafraîchissement de ce compte | Sans effet, retour à l'accueil | Session fermée | Ne ferme que sa propre session |
 | Action | `deleteAccount` | Session | `sky:write` | Mot de passe du compte vérifié par Supabase Auth ; la fonction SQL `delete_account()` ne prend aucun paramètre et supprime le compte du jeton (`auth.uid()`) | « Ta session a expiré : reconnecte-toi. » | Compte et ciel supprimés, puis redirigé vers `/compte/supprime` ; « Mot de passe incorrect : rien n'a été supprimé. » sinon | Ne peut supprimer que son propre compte |
 | Action | `saveHub` | Session | `sky:write` | Comme `POST` et `PUT /hubs` | « Ta session a expiré : reconnecte-toi. » | Enregistré | Refusé par la base, rien n'est écrit |
@@ -552,6 +552,7 @@ conserve et permet de filtrer (onglet *Logs*, rechercher `"type":"security"`). E
 | ------------------------- | ------ | ----------------------------------------------------------------------- | ------------------------------ |
 | `auth.login.succeeded`    | info   | Connexion réussie sur le site                                            | `userId`                       |
 | `auth.login.refused`      | warn   | Connexion refusée sur le site                                            | `reason`                       |
+| `auth.signup.refused`     | warn   | Inscription refusée, par le site ou par Supabase Auth                    | `reason` : `invalid_input` ou le code d'erreur de Supabase |
 | `auth.token.issued`       | info   | Jeton émis par `POST /auth/token`                                        | `grant`, `userId`, `scope`     |
 | `auth.token.refused`      | warn   | Identifiants faux, jeton de rafraîchissement invalide, requête mal formée | `grant`, `reason`              |
 | `auth.token.rate_limited` | warn   | Trop de tentatives (429 de Supabase Auth)                                | `grant`                        |

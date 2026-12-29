@@ -203,7 +203,7 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Supabase | Région de la base | Paris, donnée par le propriétaire en décembre 2026 |
 | Supabase | Offre, sauvegardes | Free, donnée par le propriétaire le 2026-12-26 : pas de sauvegarde automatique, journaux gardés 1 jour, projet mis en pause après une semaine sans activité |
 | Supabase | *Write audit logs to the database* | Désactivé, donné par le propriétaire le 2026-12-26. Activé, il garderait des adresses IP dans la base : la page `/confidentialite` devrait alors le dire |
-| Supabase | Envoi des emails (service de Supabase ou SMTP personnalisé) | **À relever**. Un SMTP personnalisé est un sous-traitant de plus, à ajouter à `/confidentialite` |
+| Supabase | Envoi des emails (service de Supabase ou SMTP personnalisé) | **À relever**. Le service de Supabase [n'écrit qu'aux membres de l'organisation](https://supabase.com/docs/guides/auth/auth-smtp), 2 emails par heure au plus : ouvrir l'inscription à tous demande un SMTP personnalisé (A-17). Un SMTP personnalisé est un sous-traitant de plus, à ajouter à `/confidentialite` |
 
 ## 9. Héberger ailleurs que sur Vercel
 

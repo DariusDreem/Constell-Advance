@@ -44,6 +44,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const EMPTY: AuthState = { error: null, notice: null };
+const SIGN_UP_SENT =
+  "Regarde tes emails : si cette adresse n'a pas encore de compte, tu y trouveras un lien pour l'activer. Si elle en a déjà un, connecte-toi.";
 const WRONG_CREDENTIALS = "Email ou mot de passe incorrect.";
 
 function form(email: string, password: string): FormData {
@@ -175,15 +177,13 @@ describe("signUp", () => {
     const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
 
     // Assert
-    expect(state).toEqual({
-      error: null,
-      notice: "Compte créé. Ouvre le lien reçu par email pour l'activer, puis connecte-toi.",
-    });
+    expect(state).toEqual({ error: null, notice: SIGN_UP_SENT });
     expect(auth.signUp).toHaveBeenCalledWith({
       email: "alice@exemple.fr",
       password: "motdepasse",
       options: { emailRedirectTo: "https://constellation.example/auth/callback" },
     });
+    expect(securityLog.events()).toEqual([]);
   });
 
   it("connecte directement quand Supabase ne demande pas de confirmation", async () => {
@@ -226,11 +226,39 @@ describe("signUp", () => {
       notice: null,
     });
     expect(auth.signUp).not.toHaveBeenCalled();
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({ event: "auth.signup.refused", reason: "invalid_input" }),
+    ]);
   });
 
-  it("renvoie un message générique quand Supabase refuse l'inscription", async () => {
+  it.each([
+    ["email_address_not_authorized", /ne peut pas encore envoyer l'email .* page Confidentialité/],
+    ["over_email_send_rate_limit", /Réessaie dans une heure/],
+    ["over_request_rate_limit", /Trop de tentatives/],
+    ["email_address_invalid", /adresse email est refusée/],
+    ["weak_password", /mot de passe est trop facile à deviner/],
+    ["signup_disabled", /inscriptions sont fermées/],
+  ])("explique le refus %s de Supabase", async (code, message) => {
     // Arrange
-    auth.signUp.mockResolvedValue({ data: { session: null }, error: { code: "weak_password" } });
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: { code } });
+
+    // Act
+    const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(state).toEqual({ error: expect.stringMatching(message), notice: null });
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({ event: "auth.signup.refused", reason: code }),
+    ]);
+  });
+
+  it.each([
+    ["une panne de Supabase", { code: "unexpected_failure" }, "unexpected_failure"],
+    ["Supabase injoignable", { name: "AuthRetryableFetchError" }, "AuthRetryableFetchError"],
+    ["une erreur sans nom ni code", {}, "unknown"],
+  ])("garde le message général pour %s", async (_label, error, reason) => {
+    // Arrange
+    auth.signUp.mockResolvedValue({ data: { session: null }, error });
 
     // Act
     const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
@@ -240,6 +268,58 @@ describe("signUp", () => {
       error: "L'inscription a échoué. Vérifie ton email et réessaie.",
       notice: null,
     });
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({ event: "auth.signup.refused", reason }),
+    ]);
+  });
+
+  it.each(["user_already_exists", "email_exists"])(
+    "répond comme pour un nouveau compte quand l'email est déjà pris (%s)",
+    async (code) => {
+      // Arrange
+      auth.signUp.mockResolvedValueOnce({ data: { session: null }, error: null });
+      auth.signUp.mockResolvedValueOnce({ data: { session: null }, error: { code } });
+
+      // Act
+      const unknownEmail = await signUp(EMPTY, form("nouveau@exemple.fr", "motdepasse"));
+      const knownEmail = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+      // Assert: the form never tells which accounts exist; the log keeps the reason.
+      expect(knownEmail).toEqual(unknownEmail);
+      expect(navigation.redirect).not.toHaveBeenCalled();
+      expect(securityLog.events()).toEqual([
+        expect.objectContaining({ event: "auth.signup.refused", reason: code }),
+      ]);
+    },
+  );
+
+  it("journalise une inscription refusée sans l'email ni le mot de passe", async () => {
+    // Arrange: Supabase quotes the email in its message.
+    auth.signUp.mockResolvedValue({
+      data: { session: null },
+      error: {
+        name: "AuthApiError",
+        code: "email_address_not_authorized",
+        message: 'Email address "alice@exemple.fr" cannot be used as it is not authorized',
+      },
+    });
+
+    // Act
+    const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+    // Assert
+    expect(securityLog.events()).toEqual([
+      expect.objectContaining({
+        event: "auth.signup.refused",
+        level: "warn",
+        method: "POST",
+        path: "/register",
+        ip: "203.0.113.7",
+        reason: "email_address_not_authorized",
+      }),
+    ]);
+    expect(securityLog.lines().join(" ")).not.toMatch(/alice@exemple\.fr|motdepasse/);
+    expect(state.error).not.toContain("alice@exemple.fr");
   });
 
   it("prévient quand Supabase n'est pas configuré", async () => {

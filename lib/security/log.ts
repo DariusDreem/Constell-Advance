@@ -13,6 +13,8 @@ export type SecurityEvent =
   | "auth.login.succeeded"
   /** Sign-in refused on the site: wrong credentials, email not confirmed… */
   | "auth.login.refused"
+  /** Sign-up refused on the site, by its own rules or by Supabase Auth. */
+  | "auth.signup.refused"
   /** Token issued by POST /api/v1/auth/token. */
   | "auth.token.issued"
   /** Token refused: wrong credentials, invalid refresh token, bad request. */
@@ -36,6 +38,7 @@ export type SecurityEvent =
 
 const WARNINGS = new Set<SecurityEvent>([
   "auth.login.refused",
+  "auth.signup.refused",
   "auth.token.refused",
   "auth.token.rate_limited",
   "account.delete_refused",

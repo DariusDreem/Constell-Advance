@@ -60,7 +60,7 @@ obtenu.
 | Audit RGAA manuel | Inspection du DOM et de l'arbre d'accessibilité | [grille-rgaa.md](grille-rgaa.md) | 106 critères | Non |
 | Parcours avec un compte | À la main, sur la production | E2E-C01 à E2E-C12 ([tests-de-bout-en-bout.md](tests-de-bout-en-bout.md#parcours-qui-demandent-un-compte-non-automatisés)) | 12 parcours | Non |
 
-Les tests unitaires et de composants comptent 1 015 tests, dans 59 fichiers. Ils couvrent 97,64 %
+Les tests unitaires et de composants comptent 1 026 tests, dans 59 fichiers. Ils couvrent 97,65 %
 des lignes du code applicatif (`app/`, `components/`, `lib/`, `proxy.ts`). Le seuil exigé par
 `vitest.config.mts` est de 80 %.
 
@@ -118,7 +118,7 @@ Ces règles sont vérifiées par le serveur, que l'écriture vienne du site ou d
 
 | N° | Scénario | Résultat attendu | Vérifié par | Résultat |
 | -- | -------- | ---------------- | ----------- | -------- |
-| REC-20 | S'inscrire, puis suivre le lien de l'email (E2E-C01) | Retour sur `/` connecté, ciel vide qui guide vers le premier domaine | À la main, en production | **À exécuter** |
+| REC-20 | S'inscrire, puis suivre le lien de l'email (E2E-C01) | Retour sur `/` connecté, ciel vide qui guide vers le premier domaine | À la main, en production | **En échec** (essai déclaré par le propriétaire, le 29 décembre 2026) : une erreur s'affiche à l'inscription (anomalie A-17) ; à rejouer |
 | REC-21 | Se connecter, puis se déconnecter (E2E-C02) | Ciel du compte affiché ; après la déconnexion, retour au ciel de démonstration | `tests/actions/auth.test.ts` ; à la main en production | Réussi (unitaire) ; **Constaté** (production, essai manuel déclaré par le propriétaire, le 29 décembre 2026 à 12 h 10) |
 | REC-22 | Se connecter avec un mauvais mot de passe (E2E-C03) | Message d'erreur annoncé (`role="alert"`), aucune session | `tests/actions/auth.test.ts`, `tests/components/AuthForm.test.tsx` ; à la main | Réussi (unitaire) ; **À exécuter** (production) |
 | REC-23 | Choisir un mot de passe de plus de 72 octets (37 « é ») | Refus avant tout appel à Supabase : bcrypt ignorerait la suite | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Réussi |
@@ -183,15 +183,15 @@ Leurs règles sont déjà vérifiées par les tests unitaires, sur une base simu
 
 ## 5. Bilan
 
-Le 29 décembre 2026, sur la branche `feat/rgpd`, pour les 49 scénarios du cahier (43 le 11
+Le 29 décembre 2026, sur la branche `fix/sign-up-errors`, pour les 49 scénarios du cahier (43 le 11
 décembre ; REC-25 à REC-29 et REC-69 ajoutés avec les droits des personnes, P-06) :
 
 | Résultat | Scénarios |
 | -------- | --------- |
 | Réussi par un test automatique | 41 : REC-01 à REC-06, REC-10 à REC-15, REC-21 à REC-29, REC-40 à REC-46, REC-50 à REC-53, REC-60 à REC-67, REC-69 |
 | Constaté en production | 3 : REC-21 (connexion et déconnexion, déclaré par le propriétaire), REC-42 et REC-43 (refus sans compte) |
-| À exécuter | 15 : REC-20, REC-22, REC-25, REC-26, REC-27 et REC-40 en production, REC-30 à REC-35, REC-44 et REC-45 en production, REC-68 |
-| En échec | Aucun |
+| À exécuter | 14 : REC-22, REC-25, REC-26, REC-27 et REC-40 en production, REC-30 à REC-35, REC-44 et REC-45 en production, REC-68 |
+| En échec | 1 : REC-20 (inscription en production, anomalie A-17) |
 
 Certains scénarios comptent dans plusieurs lignes : réussis en test automatique, ils restent à
 jouer en production. Les anomalies trouvées et leur correction sont dans le
