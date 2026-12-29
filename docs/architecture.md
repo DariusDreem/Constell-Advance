@@ -130,7 +130,7 @@ export const DELETE = deleteRoute("stars");
 | `lib/services/` | Règles métier et écritures : paliers, domaines, centres, session et scopes | `tests/services/`, `tests/security/` |
 | `lib/actions/` | Server Actions du site : session, scope `sky:write`, message à afficher | `tests/actions/` |
 | `lib/api/` | Authentification des requêtes, codes d'erreur, schémas Zod, document OpenAPI | `tests/api.test.ts`, `tests/contract.test.ts`, `tests/openapi.test.ts` |
-| `lib/supabase/` | Configuration (`env.ts`), clients (`server.ts`), vérification des jetons (`jwt.ts`) | `tests/security/jwt.test.ts` |
+| `lib/supabase/` | Configuration (`env.ts`), clients (`server.ts`), attributs des cookies de session (`cookies.ts`), vérification des jetons (`jwt.ts`) | `tests/security/jwt.test.ts`, `tests/security/session-cookies.test.ts` |
 | `lib/security/` | Content-Security-Policy, journal des événements, scopes | `tests/security/` |
 | `components/` | Ciel SVG, vue en liste, formulaires, panneau latéral, animations | `tests/components/` |
 | `app/` | Pages, routes de l'API, page Swagger, point de rapport CSP | `tests/api.test.ts`, `e2e/` |

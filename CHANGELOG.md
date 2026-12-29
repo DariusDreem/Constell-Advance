@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ## [Non publié]
 
+### Corrigé
+
+- Cookies de session illisibles par JavaScript (`HttpOnly`) et envoyés en HTTPS seulement en production (`Secure`) : `@supabase/ssr` les laissait lisibles, alors que le site n'a aucun client Supabase dans le navigateur. Les attributs sont définis une seule fois, dans `lib/supabase/cookies.ts`, pour les deux clients serveur ; `tests/security/session-cookies.test.ts` les lit dans les en-têtes `Set-Cookie` (P-01 du plan de correction ; OWASP A04, A07). La connexion et la déconnexion en production restent à vérifier (REC-21).
+
 ## [1.1.0] - 2026-12-16
 
 ### Ajouté

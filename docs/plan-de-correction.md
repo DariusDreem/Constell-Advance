@@ -79,15 +79,16 @@ le message de son commit.
 ## 4. Corrections planifiées
 
 Ces corrections viennent de l'analyse OWASP. Elles ne corrigent pas un défaut constaté en usage :
-elles ajoutent une protection. Aucune n'est faite dans ce lot.
+elles ajoutent une protection. P-01 est corrigée depuis le 25 décembre 2026 ; les autres restent
+planifiées.
 
-| N° | Priorité | Correction | Risque | Ce qu'elle demande | Vérification prévue |
-| -- | -------- | ---------- | ------ | ------------------ | ------------------- |
-| P-01 | Haute | Cookies de session en `httpOnly: true` et `secure: true` en production | A04, A07 | Le site n'utilise aucun client Supabase dans le navigateur : il suffit de poser `cookieOptions` sur les deux clients serveur (`lib/supabase/server.ts`, `proxy.ts`). Effort faible | Test des attributs `Set-Cookie` ; connexion et déconnexion en production (REC-21) |
-| P-02 | Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 | Un compteur partagé entre les instances de Vercel, donc un service de stockage (Redis ou équivalent) et ses clés, à créer par le propriétaire du projet. En attendant, Supabase Auth limite les tentatives de connexion (`429` sur `POST /auth/token`) | Test de la route au-delà de la limite (`429`, en-tête `Retry-After`) |
-| P-03 | Moyenne | Alerte sur les événements `warn` du journal ; événement `auth.logout` | A09 | L'alerte est un réglage du compte Vercel (log drain ou alerte), à faire par le propriétaire. L'événement de déconnexion est du code, avec un effort faible | Test unitaire de l'événement ; alerte déclenchée à la main |
-| P-04 | Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Modifier `.github/workflows/` ; Dependabot sait tenir les SHA à jour | Exécution de la CI sur la pull request |
-| P-05 | Basse | Erreurs 500 de l'API au journal de sécurité (événement `api.error`, sans détail sensible) | A09, A10 | Code, avec un effort faible | Test unitaire de `lib/api/handler.ts` |
+| N° | Priorité | Correction | Risque | Ce qu'elle demande | Vérification prévue | Statut |
+| -- | -------- | ---------- | ------ | ------------------ | ------------------- | ------ |
+| P-01 | Haute | Cookies de session en `httpOnly: true` et `secure: true` en production | A04, A07 | Le site n'utilise aucun client Supabase dans le navigateur : il suffit de poser `cookieOptions` sur les deux clients serveur (`lib/supabase/server.ts`, `proxy.ts`). Effort faible | Test des attributs `Set-Cookie` : `tests/security/session-cookies.test.ts`, dont les 8 cas échouaient sur l'ancien code ; connexion et déconnexion en production (REC-21) : **À exécuter** | Corrigée (`a716a10`) : attributs définis une seule fois, dans `lib/supabase/cookies.ts` |
+| P-02 | Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 | Un compteur partagé entre les instances de Vercel, donc un service de stockage (Redis ou équivalent) et ses clés, à créer par le propriétaire du projet. En attendant, Supabase Auth limite les tentatives de connexion (`429` sur `POST /auth/token`) | Test de la route au-delà de la limite (`429`, en-tête `Retry-After`) | Planifiée |
+| P-03 | Moyenne | Alerte sur les événements `warn` du journal ; événement `auth.logout` | A09 | L'alerte est un réglage du compte Vercel (log drain ou alerte), à faire par le propriétaire. L'événement de déconnexion est du code, avec un effort faible | Test unitaire de l'événement ; alerte déclenchée à la main | Planifiée |
+| P-04 | Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Modifier `.github/workflows/` ; Dependabot sait tenir les SHA à jour | Exécution de la CI sur la pull request | Planifiée |
+| P-05 | Basse | Erreurs 500 de l'API au journal de sécurité (événement `api.error`, sans détail sensible) | A09, A10 | Code, avec un effort faible | Test unitaire de `lib/api/handler.ts` | Planifiée |
 
 Les vérifications **À exécuter** du cahier de recettes ne sont pas des corrections : elles
 deviennent des anomalies du registre seulement si leur résultat diffère de l'attendu.
