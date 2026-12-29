@@ -198,7 +198,7 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Vercel | Domaines du projet | **À relever** (adresse de production connue : `constell-advance.vercel.app`) |
 | Supabase | *Site URL* et *Redirect URLs* | **À relever** |
 | Supabase | Confirmation de l'email | **À relever** |
-| Supabase | Confirmation des téléphones (fournisseur *Phone*) | **À relever**. Désactivée, elle change la réponse à une inscription avec une adresse déjà prise : Supabase renvoie `user_already_exists`, et le formulaire laisse deviner que le compte existe (constaté sur le Supabase local le 2026-12-29) |
+| Supabase | Confirmation des téléphones (fournisseur *Phone*) | **À relever**. Désactivée, elle change la réponse à une inscription avec une adresse déjà prise : Supabase renvoie `user_already_exists`, au lieu de cacher que le compte existe (constaté sur le Supabase local le 2026-12-29). Le site répond la même chose dans les deux cas (A-18), mais Supabase peut aussi être appelé directement |
 | Supabase | Clé de signature des JWT | ECC P-256, relevé par le propriétaire le 2026-12-11 |
 | Supabase | *Access token expiry* | **À relever** (3 600 s au plus exigé) |
 | Supabase | Politique de mot de passe | **À relever** |
