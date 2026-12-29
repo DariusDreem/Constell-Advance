@@ -44,6 +44,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const EMPTY: AuthState = { error: null, notice: null };
+const SIGN_UP_SENT =
+  "Regarde tes emails : si cette adresse n'a pas encore de compte, tu y trouveras un lien pour l'activer. Si elle en a déjà un, connecte-toi.";
 const WRONG_CREDENTIALS = "Email ou mot de passe incorrect.";
 
 function form(email: string, password: string): FormData {
@@ -175,10 +177,7 @@ describe("signUp", () => {
     const state = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
 
     // Assert
-    expect(state).toEqual({
-      error: null,
-      notice: "Compte créé. Ouvre le lien reçu par email pour l'activer, puis connecte-toi.",
-    });
+    expect(state).toEqual({ error: null, notice: SIGN_UP_SENT });
     expect(auth.signUp).toHaveBeenCalledWith({
       email: "alice@exemple.fr",
       password: "motdepasse",
@@ -254,9 +253,6 @@ describe("signUp", () => {
   });
 
   it.each([
-    // One message for all of them, so the form never tells which accounts exist.
-    ["un compte qui existe déjà", { code: "user_already_exists" }, "user_already_exists"],
-    ["un email déjà pris", { code: "email_exists" }, "email_exists"],
     ["une panne de Supabase", { code: "unexpected_failure" }, "unexpected_failure"],
     ["Supabase injoignable", { name: "AuthRetryableFetchError" }, "AuthRetryableFetchError"],
     ["une erreur sans nom ni code", {}, "unknown"],
@@ -276,6 +272,26 @@ describe("signUp", () => {
       expect.objectContaining({ event: "auth.signup.refused", reason }),
     ]);
   });
+
+  it.each(["user_already_exists", "email_exists"])(
+    "répond comme pour un nouveau compte quand l'email est déjà pris (%s)",
+    async (code) => {
+      // Arrange
+      auth.signUp.mockResolvedValueOnce({ data: { session: null }, error: null });
+      auth.signUp.mockResolvedValueOnce({ data: { session: null }, error: { code } });
+
+      // Act
+      const unknownEmail = await signUp(EMPTY, form("nouveau@exemple.fr", "motdepasse"));
+      const knownEmail = await signUp(EMPTY, form("alice@exemple.fr", "motdepasse"));
+
+      // Assert: the form never tells which accounts exist; the log keeps the reason.
+      expect(knownEmail).toEqual(unknownEmail);
+      expect(navigation.redirect).not.toHaveBeenCalled();
+      expect(securityLog.events()).toEqual([
+        expect.objectContaining({ event: "auth.signup.refused", reason: code }),
+      ]);
+    },
+  );
 
   it("journalise une inscription refusée sans l'email ni le mot de passe", async () => {
     // Arrange: Supabase quotes the email in its message.

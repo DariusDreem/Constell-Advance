@@ -291,7 +291,7 @@ refused business rule into a 409 »).
 | JWT vérifié à chaque requête, session rafraîchie par le proxy | `proxy.ts`, `lib/supabase/server.ts` |
 | Cookies de session illisibles par JavaScript (`HttpOnly`) : un XSS ne peut pas voler le jeton de rafraîchissement | `lib/supabase/cookies.ts`, utilisé par `lib/supabase/server.ts` et `proxy.ts` |
 | Échecs et succès de connexion, inscriptions refusées journalisés, sans email | `lib/security/log.ts` |
-| Inscription refusée parce que le compte existe déjà : même message général que pour une panne | `lib/actions/auth.ts` |
+| Inscription avec une adresse déjà prise : même réponse que pour une adresse nouvelle, pas d'énumération des comptes | `lib/actions/auth.ts` |
 
 **Tests** : `tests/actions/auth.test.ts`, `tests/security/session-cookies.test.ts` (attributs
 `Set-Cookie` à la connexion, à l'inscription, au rafraîchissement et à la déconnexion),

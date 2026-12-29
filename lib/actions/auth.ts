@@ -19,13 +19,26 @@ async function signUpRefused(reason: string): Promise<void> {
   logSecurityEvent("auth.signup.refused", actionFacts(await headers(), "/register"), { reason });
 }
 
+/**
+ * Shown for a new email and for one that already has an account, so the form
+ * never tells which accounts exist. True in both cases.
+ */
+const SIGN_UP_SENT =
+  "Regarde tes emails : si cette adresse n'a pas encore de compte, tu y trouveras un lien pour l'activer. Si elle en a déjà un, connecte-toi.";
+
+/**
+ * Supabase Auth's codes for an email that already has an account. It hides
+ * them only when both emails and phones have to be confirmed in the project's
+ * settings, so the site does not count on it.
+ */
+const ACCOUNT_EXISTS = new Set(["user_already_exists", "email_exists"]);
+
 const SIGN_UP_FAILED = "L'inscription a échoué. Vérifie ton email et réessaie.";
 
 /**
  * What to tell someone whose sign-up Supabase Auth refuses, by error code
- * (https://supabase.com/docs/guides/auth/debugging/error-codes). A code that
- * would tell whether an account exists (user_already_exists, email_exists)
- * must stay out of this list: it gets the general message, like any other.
+ * (https://supabase.com/docs/guides/auth/debugging/error-codes). Any other
+ * code gets the general message.
  */
 const SIGN_UP_ERRORS = new Map<string, string>([
   [
@@ -96,13 +109,11 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
     // (Supabase out of reach), the name of the error says what happened.
     const code = error.code ?? "";
     await signUpRefused(code || error.name || "unknown");
+    if (ACCOUNT_EXISTS.has(code)) return { error: null, notice: SIGN_UP_SENT };
     return fail(SIGN_UP_ERRORS.get(code) ?? SIGN_UP_FAILED);
   }
   if (data.session) redirect("/");
-  return {
-    error: null,
-    notice: "Compte créé. Ouvre le lien reçu par email pour l'activer, puis connecte-toi.",
-  };
+  return { error: null, notice: SIGN_UP_SENT };
 }
 
 export async function signOut(): Promise<void> {
