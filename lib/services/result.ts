@@ -51,7 +51,8 @@ export function invalid(error: string, zodError: ZodError): Failure {
 
 /**
  * Turns a database error into a failure. Constraint violations are the caller's
- * fault (they become 4xx); a missing table or column means a migration was not run.
+ * fault (they become 4xx); a missing table, column or function means a migration was
+ * not run.
  */
 export function dbFailure(error: { code?: string } | null | undefined): Failure {
   switch (error?.code) {
@@ -63,6 +64,7 @@ export function dbFailure(error: { code?: string } | null | undefined): Failure 
       return fail("invalid", "Une valeur ne respecte pas les règles de la base.");
     case "42P01":
     case "42703":
+    case "PGRST202":
     case "PGRST204":
     case "PGRST205":
       return fail("unavailable", MIGRATION_MISSING);

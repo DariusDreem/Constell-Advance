@@ -40,7 +40,7 @@ prérequis sont atteints, comme dans un arbre de compétences.
 | [Manuel d'utilisation](docs/manuel-utilisateur.md) | Le site pas à pas, le clavier, les messages, et l'API pour les développeurs |
 | [Manuel de mise à jour](docs/mise-a-jour.md) | Livrer une modification, dépendances, Next.js, migrations, contrat de l'API, versions |
 | [CI/CD](docs/ci-cd.md) | Jobs de la CI, règles qui protègent `main`, CodeQL, Dependabot, déploiement par Vercel |
-| [Sécurité de l'API et du site](docs/securite-api.md) | Contrat, jetons, OAuth 2.0, droits et scopes, CSP, journal de sécurité |
+| [Sécurité de l'API et du site](docs/securite-api.md) | Contrat, jetons, OAuth 2.0, droits et scopes, CSP, journal de sécurité, données personnelles |
 | [Analyse OWASP Top 10 (2025)](docs/owasp-top-10.md) | Les dix risques, les protections en place, ce qui reste |
 | [Grille RGAA 4.1.2](docs/grille-rgaa.md) | Audit d'accessibilité critère par critère |
 | [Tests de bout en bout](docs/tests-de-bout-en-bout.md) | Playwright et axe-core, parcours automatisés et manuels |
@@ -69,7 +69,9 @@ http://localhost:3000/api/docs.
    fais de même avec [`0002_hubs.sql`](supabase/migrations/0002_hubs.sql) (plusieurs centres)
    et [`0003_hub_positions.sql`](supabase/migrations/0003_hub_positions.sql) (centres déplaçables),
    puis [`0004_token_scopes.sql`](supabase/migrations/0004_token_scopes.sql) (scopes des jetons de
-   l'API, vérifiés aussi par la base).
+   l'API, vérifiés aussi par la base) et
+   [`0005_delete_account.sql`](supabase/migrations/0005_delete_account.sql) (suppression de son
+   compte par l'utilisateur).
    Sans ces migrations, le site fonctionne sans la fonctionnalité correspondante.
 3. Copie `.env.example` vers `.env.local` et renseigne l'URL du projet et sa clé publique
    (**Project Settings → API**).
@@ -426,6 +428,10 @@ Content-Security-Policy et journal des événements de sécurité. En bref :
   détection des boucles de prérequis.
 - `components/constellation/` : rendu SVG, fiche d'une étoile, formulaire.
 - `components/sidebar/` : panneau latéral, bouton trou noir ↔ étoile, domaines, compte.
+- `components/account/` : page « Mon compte », avec l'export des données (`lib/export.ts`) et la
+  suppression du compte.
+- `app/confidentialite/` : page de confidentialité ; le responsable et les durées des hébergeurs
+  sont dans `lib/privacy.ts`.
 - `lib/data.ts` : lecture du ciel dans Supabase, pour le site comme pour l'API.
 - `lib/services/` : règles métier et écritures dans Supabase, partagées par le site et l'API.
 - `lib/actions/` : Server Actions du site, de simples appels à `lib/services/`.

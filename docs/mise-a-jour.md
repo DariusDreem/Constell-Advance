@@ -141,14 +141,16 @@ d'être écrite dans le dépôt.
    | Colonne `user_id` par défaut `auth.uid()`, supprimée avec le compte | `user_id uuid not null default auth.uid() references auth.users (id) on delete cascade` |
    | Clé composée `(id, user_id)` pour qu'un lien ne relie que des objets du même utilisateur | `foreign key (domain_id, user_id) references public.domains (id, user_id)` |
    | Fonction SQL en `security invoker` et `set search_path = ''` | `public.session_has_scope` |
+   | `security definer` seulement si l'utilisateur ne peut pas avoir le droit lui-même ; alors aucun paramètre qui désigne un compte, droits retirés à `public` et `anon` | `0005_delete_account.sql` : `public.delete_account` |
    | Ajouter plutôt que retirer ou renommer : l'ancienne version du site doit continuer de fonctionner pendant le déploiement | `0002` et `0003` ajoutent des colonnes, sans en retirer |
 
 3. Faire tolérer au code l'absence de la migration. `lib/services/result.ts` transforme déjà une
-   table ou une colonne manquante en **503** au lieu d'une erreur 500 :
+   table, une colonne ou une fonction manquante en **503** au lieu d'une erreur 500 :
 
    ```ts
    case "42P01":
    case "42703":
+   case "PGRST202":
    case "PGRST204":
    case "PGRST205":
      return fail("unavailable", MIGRATION_MISSING);
@@ -237,4 +239,5 @@ Versions publiées : v1.0.0 (9 décembre 2026), v1.1.0 (16 décembre 2026).
 | À chaque alerte | Traiter les alertes CodeQL et Dependabot | GitHub, *Security* |
 | Chaque mois | Lire les journaux de sécurité (`warn`) ; `npm audit --omit=dev` | Vercel, *Logs* ; poste de travail |
 | À chaque version de Next.js | Lire le guide, mettre à jour ([section 3](#3-mettre-à-jour-nextjs)) | `node_modules/next/dist/docs/` |
+| À chaque nouvelle donnée gardée, changement d'hébergeur, d'offre ou de responsable | Mettre à jour la page de confidentialité et sa date | `app/confidentialite/page.tsx`, `lib/privacy.ts` |
 | À chaque changement de réglage Supabase ou Vercel | Le reporter dans [deploiement.md §8](deploiement.md#8-réglages-à-relever) | Ce dépôt |

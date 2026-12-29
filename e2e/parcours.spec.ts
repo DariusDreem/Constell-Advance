@@ -196,6 +196,63 @@ test.describe("connexion et inscription, sans comptes activés", () => {
   });
 });
 
+test.describe("compte et données personnelles, sans comptes activés", () => {
+  test("montre l'export et la suppression, désactivés", async ({ page }) => {
+    // Act
+    await page.goto("/compte");
+    await page.getByRole("button", { name: "Supprimer mon compte" }).click();
+
+    // Assert
+    await expect(page.getByText(NOT_CONFIGURED)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Exporter mes données" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Supprimer définitivement" })).toBeDisabled();
+  });
+
+  test("ouvre et referme la confirmation de suppression au clavier", async ({ page }) => {
+    // Arrange
+    await page.goto("/compte");
+    const opener = page.getByRole("button", { name: "Supprimer mon compte" });
+    await opener.focus();
+
+    // Act: the password comes right after the button that asks for it.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+
+    // Assert
+    await expect(page.getByLabel("Mot de passe")).toBeFocused();
+
+    // Act
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+
+    // Assert
+    await expect(page.getByLabel("Mot de passe")).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("la page de confidentialité s'ouvre depuis le ciel et se lit jusqu'en bas", async ({ page }) => {
+    // Arrange
+    await page.goto("/");
+    await waitForSky(page);
+
+    // Act
+    await page.getByRole("link", { name: "Confidentialité" }).click();
+
+    // Assert
+    await expect(page).toHaveURL(/\/confidentialite$/);
+    await expect(page).toHaveTitle("Confidentialité · Constellation");
+
+    // Act: with the wheel, as a visitor would; the page scrolls inside <main>.
+    const back = page.getByRole("link", { name: "Retour au ciel" });
+    await expect(back).not.toBeInViewport();
+    await page.getByRole("heading", { level: 1 }).hover();
+    await page.mouse.wheel(0, 5000);
+
+    // Assert
+    await expect(back).toBeInViewport();
+  });
+});
+
 test.describe("petit écran (320 px de large, RGAA 10.11)", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
@@ -238,6 +295,33 @@ test.describe("petit écran (320 px de large, RGAA 10.11)", () => {
     expect(title!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height);
     expect(await overflowing(page)).toEqual([]);
   });
+});
+
+test.describe("petite fenêtre (320 × 400 px)", () => {
+  test.use({ viewport: { width: 320, height: 400 } });
+
+  // The body does not scroll (globals.css): each page must scroll inside its <main>.
+  for (const [path, last] of [
+    ["/login", "Confidentialité"],
+    ["/register", "Confidentialité"],
+    ["/compte", "Confidentialité"],
+    ["/compte/supprime", "Retour au ciel"],
+    ["/page-inexistante", "Retour au ciel"],
+  ]) {
+    test(`${path} défile jusqu'à son dernier lien, sans déborder à droite`, async ({ page }) => {
+      // Arrange
+      await page.goto(path);
+      const main = page.getByRole("main");
+      await main.hover();
+
+      // Act
+      await page.mouse.wheel(0, 5000);
+
+      // Assert
+      await expect(main.getByRole("link", { name: last })).toBeInViewport({ ratio: 1 });
+      expect(await main.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+    });
+  }
 });
 
 test.describe("page introuvable", () => {

@@ -51,6 +51,20 @@ test.describe("Content-Security-Policy", () => {
     expect(await violations()).toEqual([]);
   });
 
+  test("les pages du compte et de confidentialité s'affichent sans violation", async ({ page }) => {
+    // Arrange
+    const violations = await watchViolations(page);
+
+    // Act
+    await page.goto("/compte");
+    await page.getByRole("button", { name: "Supprimer mon compte" }).click();
+    await page.getByRole("link", { name: "Confidentialité" }).click();
+    await expect(page).toHaveURL(/\/confidentialite$/);
+
+    // Assert
+    expect(await violations()).toEqual([]);
+  });
+
   test("la page 404 s'affiche sans violation", async ({ page }) => {
     // Arrange: Next.js's default 404 page had an inline style without nonce, blocked.
     const violations = await watchViolations(page);

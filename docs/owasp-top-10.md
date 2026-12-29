@@ -58,9 +58,9 @@ document s'y réfère au lieu de le répéter.
 | A04 Cryptographie | Oui | Partiel | Jeton réel du projet à constater en production **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
-| A07 Authentification | Oui | Partiel | Pas de MFA ; connexion et déconnexion en production avec les cookies `HttpOnly` (REC-21) et politique de mot de passe Supabase **À exécuter** |
+| A07 Authentification | Oui | Partiel | Pas de MFA ; politique de mot de passe Supabase **À exécuter** |
 | A08 Intégrité | Oui | Couvert | Épinglage des actions par SHA (voir A03) |
-| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; durée de conservation à fixer ; déconnexions du site non journalisées |
+| A09 Journalisation et alertes | Oui | Partiel | Aucune alerte configurée ; journaux gardés 1 heure ; déconnexions du site non journalisées |
 | A10 Conditions exceptionnelles | Oui | Partiel | Erreurs 500 absentes du journal de sécurité ; la page 404 par défaut est remplacée (lot 9) |
 
 Aucun risque n'est sans objet : Constellation est une application multi-utilisateur exposée sur
@@ -306,7 +306,8 @@ refused business rule into a 409 »).
   par le serveur. Les cookies sont donc en `httpOnly: true` (et `secure: true` en production) :
   un XSS ne peut plus voler le jeton de rafraîchissement. La CSP rendait ce vol déjà difficile,
   mais les deux barrières sont indépendantes.
-- **À exécuter** : se connecter puis se déconnecter en production avec ces cookies (REC-21 du
+- **Déclaré par le propriétaire le 2026-12-29 à 12 h 10** : connexion puis déconnexion faites à la
+  main en production, avec ces cookies en ligne (REC-21 du
   [cahier de recettes](cahier-de-recettes.md)).
 - **Recommandation** : pas d'authentification multifacteur. Supabase propose TOTP ; à envisager
   si des données plus sensibles sont stockées un jour.
@@ -344,7 +345,7 @@ reçues du client.
 
 - Journal des événements de sécurité en JSON, une ligne par événement, `"type":"security"` :
   connexions réussies et refusées, jetons émis, refusés ou limités, requêtes sans session,
-  écritures venues d'un autre site, violations de la CSP (`lib/security/log.ts`, détail dans
+  écritures venues d'un autre site, comptes supprimés, violations de la CSP (`lib/security/log.ts`, détail dans
   [securite-api.md §9](securite-api.md#9-journal-des-événements-de-sécurité)).
 - Format exploitable par un outil (JSON), valeurs encodées et coupées, sans secret.
 - Refus en niveau `warn`, succès en `info` : un filtre sur le niveau isole les incidents.
@@ -357,8 +358,8 @@ reçues du client.
 - **Recommandation** : aucune alerte. Les lignes arrivent dans les journaux Vercel, mais
   personne n'est prévenu d'une rafale de `auth.login.refused` ou de `csp.violation`. Brancher un
   *log drain* Vercel vers un outil d'alerte, ou une alerte Vercel sur le volume de `warn`.
-- **Recommandation** : fixer la durée de conservation (la CNIL recommande de six mois à un an
-  pour des journaux de sécurité) et vérifier celle qu'offre le plan Vercel.
+- **Recommandation** : allonger la durée de conservation. L'offre gratuite de Vercel garde les
+  journaux 1 heure ; la CNIL recommande de six mois à un an pour des journaux de sécurité.
 - **Recommandation** : la fermeture de session par l'API (`POST /api/v1/auth/logout`) écrit
   l'événement `auth.logout` ; la déconnexion du site (`signOut()`) ne l'écrit pas encore.
 - **À exécuter** : constater les événements `auth.*` et `csp.violation` dans les journaux de la
@@ -409,7 +410,7 @@ Ces points ont été relevés au lot 8, qui ne faisait que documenter. Leur suiv
 
 | Priorité | Correction | Risque | Suivi |
 | -------- | ---------- | ------ | ----- |
-| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 | Corrigée le 2026-12-25 (P-01) ; connexion et déconnexion en production **À exécuter** (REC-21) |
+| Haute | Cookies de session en `httpOnly: true` et `secure: true` (production) via `cookieOptions` | A04, A07 | Corrigée le 2026-12-25 (P-01) ; connexion et déconnexion faites en production, déclaré par le propriétaire le 2026-12-29 (REC-21) |
 | Haute | Limite de débit sur `/api/v1` et quota de ressources par compte | A01, A06 | Planifiée (P-02) |
 | Moyenne | Alerte sur les événements `warn` du journal (log drain ou alerte Vercel) ; événement `auth.logout` | A09 | Planifiée (P-03) |
 | Moyenne | Actions GitHub épinglées par SHA ; `npm audit` en CI ; SBOM en artefact | A03, A08 | Planifiée (P-04) |

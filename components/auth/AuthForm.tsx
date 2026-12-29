@@ -35,7 +35,7 @@ export function AuthForm({ mode, configured }: { mode: "login" | "register"; con
   const hintId = useId();
 
   return (
-    <main id="contenu" tabIndex={-1} className="grid min-h-dvh place-items-center overflow-y-auto p-4">
+    <main id="contenu" tabIndex={-1} className="grid h-dvh place-items-center overflow-y-auto p-4">
       <div className="glass flex w-full max-w-sm flex-col gap-6 rounded-2xl p-7">
         <div className="flex items-center justify-between gap-3">
           <Link href="/" aria-label="Constellation, accueil">
@@ -97,6 +97,13 @@ export function AuthForm({ mode, configured }: { mode: "login" | "register"; con
           {copy.other}{" "}
           <Link href={copy.otherHref} className="link font-medium text-violet-200">
             {copy.otherLink}
+          </Link>
+        </p>
+        {/* Said where the data is collected (GDPR, article 13). */}
+        <p className="text-sm text-white/55">
+          Ce que le site garde sur toi :{" "}
+          <Link href="/confidentialite" className="link font-medium text-violet-200">
+            Confidentialité
           </Link>
         </p>
       </div>

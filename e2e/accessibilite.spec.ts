@@ -69,6 +69,34 @@ test.describe("audit axe, WCAG 2.2 A et AA", () => {
     await audit(page, testInfo, "inscription");
   });
 
+  test("page « Mon compte », formulaire de suppression ouvert", async ({ page }, testInfo) => {
+    // Arrange
+    await page.goto("/compte");
+    await page.getByRole("button", { name: "Supprimer mon compte" }).click();
+    await expect(page.getByLabel("Mot de passe")).toBeVisible();
+
+    // Act & Assert
+    await audit(page, testInfo, "compte");
+  });
+
+  test("page « Compte supprimé »", async ({ page }, testInfo) => {
+    // Arrange
+    await page.goto("/compte/supprime");
+    await expect(page.getByRole("heading", { level: 1, name: "Ton compte est supprimé" })).toBeVisible();
+
+    // Act & Assert
+    await audit(page, testInfo, "compte-supprime");
+  });
+
+  test("page de confidentialité", async ({ page }, testInfo) => {
+    // Arrange
+    await page.goto("/confidentialite");
+    await expect(page.getByRole("heading", { level: 1, name: "Confidentialité" })).toBeVisible();
+
+    // Act & Assert
+    await audit(page, testInfo, "confidentialite");
+  });
+
   test("page 404", async ({ page }, testInfo) => {
     // Arrange
     await page.goto("/page-inexistante");

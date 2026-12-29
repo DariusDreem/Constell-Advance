@@ -140,8 +140,8 @@ Vercel est relié au dépôt GitHub :
 Constaté le 16 décembre 2026 : le commit de fusion `cf92fdd` (PR #22) porte le statut
 « Vercel : Deployment has completed », et la route qu'il ajoute répond en production.
 
-La configuration de Vercel (variables, protection des previews, branche de production) n'est pas
-dans le dépôt : voir [deploiement.md](deploiement.md#4-créer-le-projet-vercel).
+La région des fonctions est dans `vercel.json`. Le reste de la configuration de Vercel (variables,
+protection des previews, branche de production) n'est pas dans le dépôt : voir [deploiement.md](deploiement.md#4-créer-le-projet-vercel).
 
 ## 7. Rejouer la CI en local
 

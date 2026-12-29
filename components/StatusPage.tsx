@@ -10,7 +10,7 @@ import { Logo } from "@/components/Logo";
  */
 export function StatusPage({ title, children, actions }: { title: string; children: ReactNode; actions: ReactNode }) {
   return (
-    <main id="contenu" tabIndex={-1} className="grid min-h-dvh place-items-center overflow-y-auto p-4">
+    <main id="contenu" tabIndex={-1} className="grid h-dvh place-items-center overflow-y-auto p-4">
       <div className="glass flex w-full max-w-sm flex-col gap-5 rounded-2xl p-7">
         <Link href="/" aria-label="Constellation, accueil" className="self-start">
           <Logo />
