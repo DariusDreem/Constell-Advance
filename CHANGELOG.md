@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 ## [Non publié]
 
+## [1.2.0] - 2027-01-01
+
 ### Ajouté
 
 - Page publique « Confidentialité » (`/confidentialite`) : responsable, données gardées, raisons, durées, hébergeurs, cookies et droits ; liée depuis le panneau, la connexion et l'inscription. Ce qui vient de l'extérieur du code est dans `lib/privacy.ts`.
@@ -17,6 +19,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 - Page « Confidentialité » : l'email de confirmation est envoyé par Gmail, qui en garde une copie 30 jours au plus, même après la suppression du compte.
 - Fonctions de Vercel placées à Paris (`cdg1`) par `vercel.json`, près de la base Supabase.
+- Documentation : les vérifications avec un compte visent la production ou le Supabase local, et non plus les previews, qui n'ont pas de Supabase ; résultats constatés en production ajoutés (jeton accepté, migrations `0004` et `0005`, connexion refusée REC-22).
+- Dépendances de développement à jour, dont minimatch 11.0.31, qui ferme les dernières alertes Dependabot (#33, #40).
+
+### Sécurité
+
+- Next.js 16.5.0 → 16.5.3 : la 16.5.2 corrige 8 failles publiées (déni de service, divulgation d'identifiants de la plateforme par les redirections des Server Actions, contournement du proxy…), dont 5 élevées. Ni les alertes Dependabot ni `npm audit` ne les signalaient ; `docs/mise-a-jour.md` demande désormais de lire les notes de version de Next.js (#32).
 
 ### Corrigé
 
@@ -88,6 +96,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [
 
 - Placement des étoiles et chevauchement des liens entre paliers (#1).
 
-[Non publié]: https://github.com/DariusDreem/constell-advance/compare/v1.1.0...HEAD
+[Non publié]: https://github.com/DariusDreem/constell-advance/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/DariusDreem/constell-advance/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/DariusDreem/constell-advance/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/DariusDreem/constell-advance/releases/tag/v1.0.0
