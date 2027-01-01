@@ -294,8 +294,8 @@ est **À vérifier** dans le tableau de bord Supabase.
 
 **Migration.** Tant que `0004_token_scopes.sql` n'est pas exécutée, demander `scope=sky:read`
 répond **503**, et tout le reste fonctionne comme avant : aucune session ne peut encore être
-limitée. Son exécution dans l'éditeur SQL de Supabase est **À exécuter** par l'administrateur du
-projet.
+limitée. Elle est en place sur le projet réel : la suppression d'un compte, qui appelle sa fonction
+`session_has_scope()`, y a réussi le 29 décembre 2026, d'après le propriétaire.
 
 ### Règle de propriété
 
@@ -469,8 +469,8 @@ valable jusqu'à son expiration, une heure au plus, mais il ne lit plus rien et 
 peut appeler `delete_account()` directement, comme il peut déjà effacer tout le ciel.
 
 **Migration.** Tant que `0005_delete_account.sql` n'est pas exécutée, le bouton répond « Cette
-fonctionnalité demande une migration Supabase… » et rien n'est supprimé. Son exécution dans
-l'éditeur SQL de Supabase est **À exécuter** par l'administrateur du projet.
+fonctionnalité demande une migration Supabase… » et rien n'est supprimé. Le propriétaire l'a
+exécutée, puis a supprimé un compte de test en production le 29 décembre 2026 (REC-26).
 
 ## 7. Requêtes venues d'un autre site (CSRF)
 
@@ -627,16 +627,17 @@ sous-traitant lié par un contrat. Un service d'envoi professionnel, avec un nom
 | Jeton : algorithme `ES256` imposé, signature, `iss`, `aud`, `exp`, `iat`, durée de vie d'une heure au plus, `sub`, `role`, `session_id` ; clés indisponibles → 503 ; cookie vérifié comme le jeton Bearer | `tests/security/jwt.test.ts`, `tests/services/session.test.ts`, `tests/security/proxy.test.ts` | Automatique |
 | Mot de passe : 8 caractères au moins, 72 octets au plus (accents et émojis comptés en octets), refusé avant d'appeler Supabase | `tests/validation.test.ts`, `tests/actions/auth.test.ts`, `tests/api.test.ts` | Automatique |
 | Réglages de mot de passe du projet Supabase (mots de passe fuités, longueur, caractères) | Tableau de bord Supabase | **À vérifier** |
-| *Access token expiry* du projet Supabase : 3 600 secondes au plus, sinon tous les jetons sont refusés | Tableau de bord Supabase, *Authentication* | **À vérifier** |
+| *Access token expiry* du projet Supabase : 3 600 secondes au plus, sinon tous les jetons sont refusés | Production, « Exporter mes données » : `GET /api/v1/sky` vérifie la durée du jeton de la session (`lib/supabase/jwt.ts`) | Déduit de l'export déclaré réussi par le propriétaire le 2026-12-29 ; valeur exacte **à relever** |
 | Fermeture de session : 204, jeton de rafraîchissement refusé ensuite, session d'un autre impossible à viser, Supabase injoignable → 503 | `tests/security/logout.test.ts`, `tests/security/access.test.ts`, `tests/security/http-requests.test.ts` | Automatique |
-| Après `POST /auth/logout` sur la preview, le jeton de rafraîchissement est refusé (`invalid_grant`) | [`http/3-objet-d-un-autre.http`](../http/3-objet-d-un-autre.http) (3.28 à 3.30) | **À exécuter** |
+| Après `POST /auth/logout` en production, le jeton de rafraîchissement est refusé (`invalid_grant`) | [`http/3-objet-d-un-autre.http`](../http/3-objet-d-un-autre.http) (3.28 à 3.30) | **À exécuter** |
 | Refus sans compte en production : sans jeton, en-tête mal formé, jeton `HS256`, jeton d'une clé inconnue → 401 ; JWT non signé → 403 de Vercel avant l'API ; la JWKS du projet est joignable depuis Vercel | Production, [`http/1-sans-jeton.http`](../http/1-sans-jeton.http) (1.1 à 1.6, 1.10 à 1.12) | Constaté le 2026-12-11 ([résultats](../http/README.md#résultats)) |
-| Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée | Production : se connecter sur le site (son ciel s'affiche, pas la démonstration), puis [`http/1-sans-jeton.http`](../http/1-sans-jeton.http) 1.7 à 1.9 | **À exécuter** |
+| Un vrai jeton du projet est accepté : l'`iss` émis par Supabase correspond à l'URL configurée | Production : se connecter sur le site (son ciel s'affiche, pas la démonstration), puis [`http/1-sans-jeton.http`](../http/1-sans-jeton.http) 1.7 à 1.9 | Jeton du cookie : accepté, d'après la connexion et l'export déclarés réussis par le propriétaire le 2026-12-29 ; en-tête `Authorization: Bearer` : **À exécuter** |
 | Chaque opération protégée du contrat : 401 sans jeton, 403 en écriture avec `sky:read`, objet d'un autre refusé et intact | `tests/security/access.test.ts` | Automatique |
 | Propriété vérifiée par le serveur même sans row level security ; chaque requête filtre sur `user_id` | `tests/security/ownership.test.ts` | Automatique |
 | Scopes : 403 `insufficient_scope` avant toute lecture, émission, renouvellement, enregistrement unique, refus par la base simulée | `tests/api.test.ts`, `tests/services/session.test.ts`, `tests/security/scopes.test.ts`, `tests/actions/run.test.ts` | Automatique |
-| Migration `0004_token_scopes.sql` exécutée ; un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Projet Supabase, [`http/2-mauvais-role.http`](../http/2-mauvais-role.http) (2.3 et 2.10) | **À exécuter** |
-| Refus à la main sur la preview : sans jeton, mauvais rôle ou scope, objet d'un autre (deux comptes de test) | [`http/`](../http/README.md), VS Code et REST Client | **À exécuter** |
+| Migration `0004_token_scopes.sql` exécutée | Projet Supabase : `delete_account()` appelle `session_has_scope()`, que crée cette migration | Déduit de la suppression d'un compte déclarée réussie par le propriétaire le 2026-12-29 |
+| Un jeton `sky:read` refusé en écriture par l'API, puis par Supabase appelé directement | Production, [`http/2-mauvais-role.http`](../http/2-mauvais-role.http) (2.3 et 2.10) | **À exécuter** |
+| Refus à la main en production : sans jeton, mauvais rôle ou scope, objet d'un autre (deux comptes de test) | [`http/`](../http/README.md), VS Code et REST Client | **À exécuter** |
 | Les requêtes enregistrées dans `http/` obtiennent le résultat qu'elles annoncent ; le fichier 3 vise chaque opération protégée | `tests/security/http-requests.test.ts` | Automatique |
 | Suppression d'un compte : mot de passe vérifié, seul le compte du jeton supprimé, jeton `sky:read` refusé, migration absente → message et rien de supprimé, cookies effacés, événements sans email ni mot de passe | `tests/services/account.test.ts`, `tests/actions/account.test.ts` (base simulée) | Automatique |
 | Fonction `delete_account()` : anonyme et jeton `sky:read` refusés, lignes du compte effacées dans les 8 tables, compte voisin intact | Les 5 migrations jouées sur un PostgreSQL local (PGlite) avec une copie réduite du schéma `auth` | Constaté le 2026-12-26 ; ce n'est pas le Supabase du projet |
@@ -646,12 +647,12 @@ sous-traitant lié par un contrat. Un service d'envoi professionnel, avec un nom
 | Journal : format, niveaux, absence de secrets, injection             | `tests/security/log.test.ts`, `tests/api.test.ts`, `tests/actions/auth.test.ts` | Automatique |
 | Point de rapport CSP : deux formats, limites                         | `tests/security/csp-report.test.ts`  | Automatique         |
 | Pages et Swagger sans violation dans Chromium ; script inline et image tierce bloqués | `e2e/securite.spec.ts` (build de production) | Automatique (job `e2e`) |
-| Rapports de violation envoyés par un vrai navigateur jusqu'au journal Vercel | Preview Vercel : provoquer une violation, lire *Logs* | **À exécuter** |
-| Événements `auth.*` et `api.*` visibles dans les journaux Vercel avec un vrai compte | Preview Vercel avec Supabase | **À exécuter** |
+| Rapports de violation envoyés par un vrai navigateur jusqu'au journal Vercel | Production : provoquer une violation, lire *Logs* dans l'heure | **À exécuter** |
+| Événements `auth.*` et `api.*` visibles dans les journaux Vercel avec un vrai compte | Production : se connecter, lire *Logs* dans l'heure (les previews n'ont pas de Supabase) | **À exécuter** |
 | Temps de réponse des pages depuis le passage au rendu à la requête   | Preview Vercel, avant / après        | **À exécuter**      |
 
 Le navigateur intégré utilisé pendant le développement a bien bloqué les violations provoquées,
 mais n'a livré aucun rapport par la Reporting API en 70 secondes : la livraison des rapports par
-un navigateur reste à constater sur la preview. Le point de rapport lui-même a été vérifié en lui
+un navigateur reste à constater en production. Le point de rapport lui-même a été vérifié en lui
 envoyant un rapport : la ligne `csp.violation` est apparue dans le journal du serveur, sans la
 query string.

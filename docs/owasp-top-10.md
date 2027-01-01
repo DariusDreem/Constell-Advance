@@ -52,10 +52,10 @@ document s'y réfère au lieu de le répéter.
 
 | Risque | S'applique | Couverture | Ce qui reste |
 | ------ | ---------- | ---------- | ------------ |
-| A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes **À exécuter** (E2E-C08) |
+| A01 Contrôle d'accès | Oui | Couvert | Pas de limitation de débit propre à l'API ; isolement de deux vrais comptes en production **À exécuter** (E2E-C08) |
 | A02 Mauvaise configuration | Oui | Partiel | HSTS envoyé par Vercel (constaté en production) ; réglages du projet Supabase : **À exécuter** |
 | A03 Chaîne d'approvisionnement | Oui | Partiel | Actions GitHub épinglées par étiquette et non par SHA ; pas de SBOM ni de `npm audit` en CI |
-| A04 Cryptographie | Oui | Partiel | Jeton réel du projet à constater en production **À exécuter** |
+| A04 Cryptographie | Oui | Partiel | Jeton réel du projet accepté en production par le cookie ; par l'en-tête `Authorization` **À exécuter** |
 | A05 Injection | Oui | Couvert | — |
 | A06 Conception non sécurisée | Oui | Partiel | Pas de quota de ressources par compte ; pas de modèle de menaces écrit |
 | A07 Authentification | Oui | Partiel | Pas de MFA ; politique de mot de passe Supabase **À exécuter** |
@@ -101,8 +101,9 @@ jeton, avec un scope insuffisant, sur l'objet d'un autre), `tests/security/owner
 
 **Ce qui reste**
 
-- **À exécuter** : isolement de deux vrais comptes sur la preview (cas E2E-C08 de
-  [tests-de-bout-en-bout.md](tests-de-bout-en-bout.md), et requêtes enregistrées dans
+- **À exécuter** : isolement de deux vrais comptes en production (cas E2E-C08 de
+  [tests-de-bout-en-bout.md](tests-de-bout-en-bout.md), réussi sur le Supabase local le
+  29 décembre 2026, et requêtes enregistrées dans
   [`http/3-objet-d-un-autre.http`](../http/3-objet-d-un-autre.http)) ; les tests simulent
   Supabase, ils ne prouvent pas que les politiques SQL sont actives sur le projet réel.
 - **Recommandation** : l'OWASP conseille de limiter le débit des appels à l'API. Seuls les
@@ -111,9 +112,10 @@ jeton, avec un scope insuffisant, sur l'objet d'un autre), `tests/security/owner
 - **Limite connue** : à la déconnexion, `signOut()` révoque les jetons de rafraîchissement de
   toutes les sessions (portée `global` par défaut), mais un JWT d'accès déjà émis reste valable
   jusqu'à son expiration. Le serveur refuse tout JWT émis pour plus d'une heure
-  (`lib/supabase/jwt.ts`), quel que soit le réglage du projet Supabase ; ce réglage reste
-  **À vérifier** (une heure par défaut, au-dessus tous les jetons seraient refusés). Un client
-  de l'API ferme sa session par `POST /api/v1/auth/logout` (portée `local`).
+  (`lib/supabase/jwt.ts`), quel que soit le réglage du projet Supabase. Ce réglage ne dépasse pas
+  une heure : au-dessus, tous les jetons seraient refusés, or la connexion et l'export ont réussi
+  en production le 29 décembre 2026, d'après le propriétaire. Un client de l'API ferme sa session
+  par `POST /api/v1/auth/logout` (portée `local`).
 
 ## A02 : Mauvaise configuration de sécurité (Security Misconfiguration)
 
@@ -162,7 +164,7 @@ GitHub et du build Vercel.
 | Versions figées par `package-lock.json` ; installation reproductible par `npm ci` en CI | `package-lock.json`, `.github/workflows/ci.yml` |
 | Dependabot chaque lundi pour npm (mises à jour mineures et correctifs groupés) et pour les actions GitHub | `.github/dependabot.yml` |
 | Analyse CodeQL de chaque pull request (JavaScript/TypeScript et workflows) | configuration par défaut du dépôt GitHub |
-| `npm audit` et `npm audit --omit=dev` : **0 vulnérabilité** le 10 décembre 2026 | constat local, voir ci-dessous |
+| `npm audit` et `npm audit --omit=dev` : **0 vulnérabilité** le 10 décembre 2026 et le 1er janvier 2027 (voir aussi les limites de ce contrôle, plus bas) | constat local, voir ci-dessous |
 | `swagger-ui-dist` chargé depuis jsDelivr en version figée (5.36.0) avec Subresource Integrity | `app/api/docs/route.ts` |
 | Télémétrie de Redocly coupée en CI | `redocly.yaml` |
 | `main` protégée par un ensemble de règles du dépôt : pull request obligatoire, suppression et réécriture d'historique (*force push*) interdites, contrôles « Lint, types et tests » et « Vercel » obligatoires, alertes CodeQL de sévérité élevée ou plus bloquantes | réglages GitHub, voir ci-dessous |
@@ -185,9 +187,16 @@ contrôle est obligatoire pour fusionner dans `main` ;
   et une couverture de 40 % au moins, sans baisse de plus de 2 points. Aucune approbation n'est
   exigée (0 relecture), ce qui convient à un projet mené seul. Le job `e2e` n'est pas un contrôle
   obligatoire, choix fait quand il a été créé.
-- **À exécuter** : la liste des comptes autorisés à contourner ces règles et l'activation des
-  alertes Dependabot ne sont visibles qu'avec un accès administrateur au dépôt. Ce lot ne touche
-  pas aux réglages du dépôt.
+- **Constaté** le 1er janvier 2027 avec un accès administrateur : aucun compte ne peut contourner
+  ces règles, propriétaire compris (`bypass_actors` vide, `current_user_can_bypass: never`), et les
+  alertes Dependabot sont actives (aucune ouverte, après la mise à jour de minimatch, PR #40).
+- **Constaté** le 1er janvier 2027 : Next.js 16.5.0, alors en production, était touché par 8 failles
+  publiées le 15 décembre 2026 et corrigées en 16.5.2, dont 5 élevées
+  ([notes de la version](https://github.com/vercel/next.js/releases/tag/v16.5.2)). Ni les alertes
+  Dependabot ni `npm audit` ne les signalaient : ces avis n'étaient pas dans la base de GitHub. Leur
+  exploitation sur ce site n'a pas été étudiée. Le site est passé en 16.5.3 le jour même (PR #32).
+  Leçon : lire aussi les notes de version de Next.js
+  ([mise-a-jour.md §3](mise-a-jour.md#3-mettre-à-jour-nextjs)).
 
 ## A04 : Défaillances cryptographiques (Cryptographic Failures)
 
@@ -222,8 +231,10 @@ production, absent en développement), `tests/security/log.test.ts`, `tests/api.
 - **Constaté le 2026-12-11 en production** : un jeton `HS256` ou d'une clé inconnue est refusé
   (401), et le serveur lit bien les clés publiques du projet depuis Vercel. Un JWT non signé est
   refusé par Vercel avant l'API (403).
-- **À exécuter** : en production, constater qu'un vrai jeton du projet est accepté (l'`iss` émis
-  par Supabase doit être l'URL configurée suivie de `/auth/v1`).
+- **Constaté en production**, d'après le propriétaire, le 29 décembre 2026 : un vrai jeton du projet
+  est accepté, puisque la connexion et l'export ont réussi (l'`iss` émis par Supabase est donc l'URL
+  configurée suivie de `/auth/v1`). L'essai avec l'en-tête `Authorization: Bearer` reste
+  **À exécuter** (REC-40).
 
 ## A05 : Injection
 
@@ -364,7 +375,7 @@ reçues du client.
 - **Recommandation** : la fermeture de session par l'API (`POST /api/v1/auth/logout`) écrit
   l'événement `auth.logout` ; la déconnexion du site (`signOut()`) ne l'écrit pas encore.
 - **À exécuter** : constater les événements `auth.*` et `csp.violation` dans les journaux de la
-  preview avec un vrai compte (déjà listé dans [securite-api.md §10](securite-api.md#10-vérifications)).
+  production, dans l'heure qui suit (déjà listé dans [securite-api.md §10](securite-api.md#10-vérifications)).
 
 ## A10 : Mauvaise gestion des conditions exceptionnelles (Mishandling of Exceptional Conditions)
 
@@ -418,5 +429,5 @@ Ces points ont été relevés au lot 8, qui ne faisait que documenter. Leur suiv
 | Moyenne | `app/not-found.tsx` et `app/error.tsx` en français, sans violation de la CSP | A10, A02 | Faite au lot 9 (A-15) |
 | Basse | Erreurs 500 de l'API au journal de sécurité (événement `api.error`) | A09, A10 | Planifiée (P-05) |
 
-Les vérifications **À exécuter** (preview Vercel, tableau de bord Supabase, réglages GitHub)
+Les vérifications **À exécuter** (production avec un compte, tableau de bord Supabase)
 demandent un accès que ce lot n'utilise pas ; elles restent à faire par le propriétaire du projet.
