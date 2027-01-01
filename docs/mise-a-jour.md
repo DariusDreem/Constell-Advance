@@ -82,12 +82,17 @@ Toujours committer `package.json` **et** `package-lock.json` ensemble : la CI in
 
 | Paquets | Pourquoi |
 | ------- | -------- |
-| `next` et `eslint-config-next` | Même version exacte (16.5.0) : les règles de lint suivent le framework |
+| `next` et `eslint-config-next` | Même version exacte (16.5.3) : les règles de lint suivent le framework |
 | `react` et `react-dom` | Même version exacte (19.3.1) |
 | `tailwindcss` et `@tailwindcss/turbopack` | Même version exacte (4.3.5) |
 | `@types/node` et la version de Node.js | Les types doivent décrire le Node.js qui exécute le site, sinon TypeScript accepte des fonctions absentes à l'exécution. Aujourd'hui, la CI tourne en Node 22 et `@types/node` est en 24 ; la PR #27 (`@types/node` 26) creuserait l'écart |
 
 ## 3. Mettre à jour Next.js
+
+**Failles de sécurité.** Lire les [notes de version de Next.js](https://github.com/vercel/next.js/releases)
+quand Dependabot propose une mise à jour, et fusionner sans attendre celles qui annoncent des
+corrections de sécurité. Ni les alertes Dependabot ni `npm audit` ne suffisent : le 1er janvier 2027,
+ils ne signalaient pas les 8 failles corrigées par la 16.5.2, publiées le 15 décembre 2026.
 
 Next.js fournit la commande de mise à jour et ses guides de migration dans le paquet installé.
 
@@ -202,7 +207,7 @@ endroits, qui doivent concorder :
 contrat suit celle du site ; l'URI `/api/v1` ne change, elle, qu'en cas de rupture
 ([section 5](#5-faire-évoluer-lapi)).
 
-Versions publiées : v1.0.0 (9 décembre 2026), v1.1.0 (16 décembre 2026).
+Versions publiées : v1.0.0 (9 décembre 2026), v1.1.0 (16 décembre 2026), v1.2.0 (1er janvier 2027).
 
 | Changement depuis la dernière version | Nouvelle version |
 | ------------------------------------- | ---------------- |

@@ -19,11 +19,11 @@ que le client HTTP de JetBrains ne lit pas.
 
 ## Préparer
 
-1. Choisir le site visé. La production (https://constell-advance.vercel.app) est publique. Les
-   previews Vercel sont protégées par l'authentification Vercel : pour les viser, renseigner
-   `VERCEL_BYPASS` (étape 3). Sur ce site, créer **deux comptes de test**, Alice et Bob, et
-   confirmer leur email. Pas vos vrais comptes : le fichier 3 crée puis supprime un centre,
-   un domaine et un palier dans le ciel d'Alice.
+1. Choisir le site visé : la production (https://constell-advance.vercel.app), qui est publique.
+   Les previews Vercel ne conviennent pas : elles n'ont pas de Supabase, et l'API y répond 503.
+   Une preview reliée à un Supabase demanderait aussi `VERCEL_BYPASS` (étape 3). Sur ce site,
+   créer **deux comptes de test**, Alice et Bob, et confirmer leur email. Pas vos vrais comptes :
+   le fichier 3 crée puis supprime un centre, un domaine et un palier dans le ciel d'Alice.
 2. La migration `0004_token_scopes.sql` doit être exécutée dans Supabase : sans elle, un jeton
    `sky:read` ne peut pas être émis (2.1 répond 503).
 3. Créer le fichier `http/.env`, que `.gitignore` exclut déjà (`.env*`), avec ces lignes :

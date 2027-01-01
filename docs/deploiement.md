@@ -197,12 +197,12 @@ ici, avec la date, permet de reconstruire la production à l'identique.
 | Vercel | Version de Node.js | **À relever** |
 | Vercel | Domaines du projet | **À relever** (adresse de production connue : `constell-advance.vercel.app`) |
 | Supabase | *Site URL* et *Redirect URLs* | **À relever** |
-| Supabase | Confirmation de l'email | **À relever** |
+| Supabase | Confirmation de l'email | Activée : l'inscription du 2026-12-29 est passée par le lien de l'email, d'après le propriétaire (REC-20) |
 | Supabase | Confirmation des téléphones (fournisseur *Phone*) | **À relever**. Désactivée, elle change la réponse à une inscription avec une adresse déjà prise : Supabase renvoie `user_already_exists`, au lieu de cacher que le compte existe (constaté sur le Supabase local le 2026-12-29). Le site répond la même chose dans les deux cas (A-18), mais Supabase peut aussi être appelé directement |
 | Supabase | Clé de signature des JWT | ECC P-256, relevé par le propriétaire le 2026-12-11 |
-| Supabase | *Access token expiry* | **À relever** (3 600 s au plus exigé) |
+| Supabase | *Access token expiry* | 3 600 s au plus : au-dessus, l'export du 2026-12-29 (REC-25) aurait été refusé. Valeur exacte **à relever** |
 | Supabase | Politique de mot de passe | **À relever** |
-| Supabase | Migrations exécutées et dates | **À relever** |
+| Supabase | Migrations exécutées et dates | `0001` à `0005` : la suppression d'un compte a réussi le 2026-12-29 (REC-26), or elle demande `0005`, qui s'appuie sur `0004`. Dates **à relever** |
 | Supabase | Région de la base | Paris, donnée par le propriétaire en décembre 2026 |
 | Supabase | Offre, sauvegardes | Free, donnée par le propriétaire le 2026-12-26 : pas de sauvegarde automatique, journaux gardés 1 jour, projet mis en pause après une semaine sans activité |
 | Supabase | *Write audit logs to the database* | Désactivé, donné par le propriétaire le 2026-12-26. Activé, il garderait des adresses IP dans la base : la page `/confidentialite` devrait alors le dire |
